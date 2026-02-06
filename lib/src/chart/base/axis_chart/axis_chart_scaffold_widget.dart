@@ -1,14 +1,11 @@
-import 'dart:ui';
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:fl_chart/src/chart/base/axis_chart/axis_chart_data.dart';
-import 'package:fl_chart/src/chart/base/axis_chart/scale_axis.dart';
 import 'package:fl_chart/src/chart/base/axis_chart/side_titles/side_titles_widget.dart';
-import 'package:fl_chart/src/chart/base/axis_chart/transformation_config.dart';
 import 'package:fl_chart/src/chart/base/custom_interactive_viewer.dart';
 import 'package:fl_chart/src/extensions/fl_titles_data_extension.dart';
 import 'package:fl_chart/src/extensions/path_extension.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 /// A builder to build a chart.
@@ -932,12 +929,16 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
       _previousRightWidgetPadding = rightWidgetPadding;
     }
 
-    // Adjust margin to include right widget padding
+    // Include right-widget overlay padding in margin so the chart content is inset and the
+    // overlay can extend into that space (clamped pills stay clickable).
+    final overlayPadding = (widget.animatedData ?? widget.data)
+        .extraLinesData
+        .rightWidgetOverlayPadding;
     final margin = EdgeInsets.only(
       left: baseMargin.left,
-      top: baseMargin.top,
+      top: baseMargin.top + overlayPadding.top,
       right: baseMargin.right + rightWidgetPadding,
-      bottom: baseMargin.bottom,
+      bottom: baseMargin.bottom + overlayPadding.bottom,
     );
 
     final rect = Rect.fromLTRB(
@@ -1249,190 +1250,241 @@ class _RightWidgetOverlayState extends State<_RightWidgetOverlay> {
     final constrainedWidth =
         (allMeasured && maxWidgetWidth > 0) ? maxWidgetWidth : null;
 
+    // Right-widget overlay layout for hit-testable clamped pills:
+    // Clamped pills are drawn at y = -_clampLabelOffset (top) or y = chartHeight + _clampLabelOffset (bottom).
+    // We extend the overlay by expansionAtTop/expansionAtBottom (clamped to available space) so the overlay
+    // covers the margin reserved via [ExtraLinesData.rightWidgetOverlayPadding]. Callers must pass that
+    // padding so the scaffold has room; otherwise the overlay is clipped and pills are not clickable.
+    // The Stack is wrapped in [_ForwardHitTestToChild] so the top pill (at negative y) still receives
+    // taps when the passed padding is less than _clampLabelOffset + half pill height.
+    const clampOffset = _AxisChartScaffoldWidgetState._clampLabelOffset;
+    double maxHalfHeight = 15.0; // default half-height when not yet measured
+    for (final size in widget.widgetSizes.values) {
+      final half = size.height / 2;
+      if (half > maxHalfHeight) maxHalfHeight = half;
+    }
+    final desiredExpansion = clampOffset + maxHalfHeight;
+    final expansionAtTop = desiredExpansion.clamp(0.0, chartRect.top);
+    final expansionAtBottom = desiredExpansion.clamp(
+        0.0, widget.parentSize.height - chartRect.bottom);
+
+    final overlayTop = chartRect.top - expansionAtTop;
+    final overlayBottom =
+        widget.parentSize.height - chartRect.bottom - expansionAtBottom;
+    final overlayHeight = viewSize.height + expansionAtTop + expansionAtBottom;
+    final contentTopOffset = expansionAtTop;
+
     // Position overlay at the right edge of chart content area
     // The positions calculated are relative to viewSize (chart content area)
     return Positioned(
       left: chartRect.right,
-      top: chartRect.top,
+      top: overlayTop,
       right: 0,
-      bottom: widget.parentSize.height - chartRect.bottom,
+      bottom: overlayBottom,
       child: SizedBox(
         width: widget.margin.right,
-        height: viewSize.height,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Draw line segments from chart edge to widgets
-            for (final lineData in widget.linesWithWidgets)
-              Builder(
-                builder: (context) {
-                  final index = lineData.index;
-                  final line = lineData.line;
+        height: overlayHeight,
+        child: Transform.translate(
+          offset: Offset(0, contentTopOffset),
+          child: _ForwardHitTestToChild(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+              // Draw line segments from chart edge to widgets
+              for (final lineData in widget.linesWithWidgets)
+                Builder(
+                  builder: (context) {
+                    final index = lineData.index;
+                    final line = lineData.line;
 
-                  // Get position for this widget
-                  final position = positionMap[index];
-                  if (position == null) return const SizedBox.shrink();
+                    // Get position for this widget
+                    final position = positionMap[index];
+                    if (position == null) return const SizedBox.shrink();
 
-                  // CRITICAL: Only show line segment for base widgets (verticalOffset == 0)
-                  // This follows the pill stacking logic where the first widget at a Y position
-                  // has verticalOffset == 0 and aligns with the painted horizontal line
-                  // Widgets that are stacked have verticalOffset != 0 and should not show their line segment
-                  const offsetTolerance =
-                      0.001; // Small tolerance for floating point comparison
-                  if (position.verticalOffset.abs() > offsetTolerance) {
-                    // This widget is stacked (not at base position), hide its line segment
-                    return const SizedBox.shrink();
-                  }
+                    // CRITICAL: Only show line segment for base widgets (verticalOffset == 0)
+                    // This follows the pill stacking logic where the first widget at a Y position
+                    // has verticalOffset == 0 and aligns with the painted horizontal line
+                    // Widgets that are stacked have verticalOffset != 0 and should not show their line segment
+                    const offsetTolerance =
+                        0.001; // Small tolerance for floating point comparison
+                    if (position.verticalOffset.abs() > offsetTolerance) {
+                      // This widget is stacked (not at base position), hide its line segment
+                      return const SizedBox.shrink();
+                    }
 
-                  // Y position animates naturally via animatedData - use regular Positioned
-                  // Only animate the verticalOffset separately when it changes
-                  final baseY =
-                      position.y; // This animates smoothly via animatedData
-                  final currentOffset = position.verticalOffset;
-                  final previousOffset =
-                      _previousVerticalOffsets[index] ?? currentOffset;
+                    // Y position animates naturally via animatedData - use regular Positioned
+                    // Only animate the verticalOffset separately when it changes
+                    final baseY =
+                        position.y; // This animates smoothly via animatedData
+                    final currentOffset = position.verticalOffset;
+                    final previousOffset =
+                        _previousVerticalOffsets[index] ?? currentOffset;
 
-                  // Update previous offset after this frame (so current frame uses old value for animation)
-                  if (previousOffset != currentOffset) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) {
-                        setState(() {
-                          _previousVerticalOffsets[index] = currentOffset;
-                        });
-                      }
-                    });
-                  }
+                    // Update previous offset after this frame (so current frame uses old value for animation)
+                    if (previousOffset != currentOffset) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          setState(() {
+                            _previousVerticalOffsets[index] = currentOffset;
+                          });
+                        }
+                      });
+                    }
 
-                  // Line extends from the chart edge (where overlay starts, left: 0)
-                  // to the right edge of the widget (where widget ends)
-                  // Widget is positioned at right: 0, so line should extend to widget.margin.right
-                  final lineLength = widget.margin.right;
-                  if (lineLength <= 0) return const SizedBox.shrink();
+                    // Line extends from the chart edge (where overlay starts, left: 0)
+                    // to the right edge of the widget (where widget ends)
+                    // Widget is positioned at right: 0, so line should extend to widget.margin.right
+                    final lineLength = widget.margin.right;
+                    if (lineLength <= 0) return const SizedBox.shrink();
 
-                  // For clamped widgets, ensure line is positioned beyond chart edges to be above/below labels
-                  // Top-clamped: line at y=0 - _clampLabelOffset (above top edge, beyond labels)
-                  // Bottom-clamped: line at y=chartHeight + _clampLabelOffset (below bottom edge, beyond labels)
-                  // For non-clamped widgets, line is at baseY (before stacking offset) so all stacked widgets share the same line
-                  final lineY = position.isClamped
-                      ? (position.isClampedToTop
-                          ? 0.0 -
-                              _AxisChartScaffoldWidgetState._clampLabelOffset
-                          : chartHeight +
-                              _AxisChartScaffoldWidgetState._clampLabelOffset)
-                      : baseY; // Use baseY directly, not baseY + offset, so line is at base position
+                    // For clamped widgets, ensure line is positioned beyond chart edges to be above/below labels
+                    // Top-clamped: line at y=0 - _clampLabelOffset (above top edge, beyond labels)
+                    // Bottom-clamped: line at y=chartHeight + _clampLabelOffset (below bottom edge, beyond labels)
+                    // For non-clamped widgets, line is at baseY (before stacking offset) so all stacked widgets share the same line
+                    final lineY = position.isClamped
+                        ? (position.isClampedToTop
+                            ? 0.0 -
+                                _AxisChartScaffoldWidgetState._clampLabelOffset
+                            : chartHeight +
+                                _AxisChartScaffoldWidgetState._clampLabelOffset)
+                        : baseY; // Use baseY directly, not baseY + offset, so line is at base position
 
-                  // Use this widget's own line properties
-                  // When we're at base, we use our own properties
-                  // When we're stacked and there's no base widget, we also use our own properties
-                  final actualLineToUse = line;
+                    // Use this widget's own line properties
+                    // When we're at base, we use our own properties
+                    // When we're stacked and there's no base widget, we also use our own properties
+                    final actualLineToUse = line;
 
-                  // Use regular Positioned - Y animates via animatedData
-                  // Use AnimatedContainer to animate offset changes separately
-                  // For clamped widgets, line is at the edge; for non-clamped, it follows the position
-                  return Positioned(
-                    left: 0,
-                    top: lineY - actualLineToUse.strokeWidth / 2,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      curve: Curves.linear,
-                      transform: position.isClamped
-                          ? Matrix4.identity()
-                          : Matrix4.translationValues(
-                              0, currentOffset - previousOffset, 0),
-                      child: CustomPaint(
-                        size: Size(
-                          lineLength,
-                          actualLineToUse.strokeWidth,
-                        ),
-                        painter: _HorizontalLinePainter(
-                          color: actualLineToUse.color ?? Colors.grey,
-                          strokeWidth: actualLineToUse.strokeWidth,
-                          dashArray: actualLineToUse.dashArray,
-                          strokeCap: actualLineToUse.strokeCap,
+                    // Use regular Positioned - Y animates via animatedData
+                    // Use AnimatedContainer to animate offset changes separately
+                    // For clamped widgets, line is at the edge; for non-clamped, it follows the position
+                    return Positioned(
+                      left: 0,
+                      top: lineY - actualLineToUse.strokeWidth / 2,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        curve: Curves.linear,
+                        transform: position.isClamped
+                            ? Matrix4.identity()
+                            : Matrix4.translationValues(
+                                0, currentOffset - previousOffset, 0),
+                        child: CustomPaint(
+                          size: Size(
+                            lineLength,
+                            actualLineToUse.strokeWidth,
+                          ),
+                          painter: _HorizontalLinePainter(
+                            color: actualLineToUse.color ?? Colors.grey,
+                            strokeWidth: actualLineToUse.strokeWidth,
+                            dashArray: actualLineToUse.dashArray,
+                            strokeCap: actualLineToUse.strokeCap,
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            // Widgets positioned at right edge
-            for (final lineData in widget.linesWithWidgets)
-              Builder(
-                builder: (context) {
-                  final index = lineData.index;
-                  final position = positionMap[index];
-                  if (position == null) return const SizedBox.shrink();
+                    );
+                  },
+                ),
+              // Widgets positioned at right edge
+              for (final lineData in widget.linesWithWidgets)
+                Builder(
+                  builder: (context) {
+                    final index = lineData.index;
+                    final position = positionMap[index];
+                    if (position == null) return const SizedBox.shrink();
 
-                  // Position is already relative to viewSize (chart content area)
-                  // Y position animates naturally via animatedData - use regular Positioned
-                  // Only animate the verticalOffset separately when it changes
-                  final baseY =
-                      position.y; // This animates smoothly via animatedData
-                  final currentOffset = position.verticalOffset;
-                  final previousOffset =
-                      _previousVerticalOffsets[index] ?? currentOffset;
+                    // Position is already relative to viewSize (chart content area)
+                    // Y position animates naturally via animatedData - use regular Positioned
+                    // Only animate the verticalOffset separately when it changes
+                    final baseY =
+                        position.y; // This animates smoothly via animatedData
+                    final currentOffset = position.verticalOffset;
+                    final previousOffset =
+                        _previousVerticalOffsets[index] ?? currentOffset;
 
-                  // Update previous offset after this frame (so current frame uses old value for animation)
-                  if (previousOffset != currentOffset) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) {
-                        setState(() {
-                          _previousVerticalOffsets[index] = currentOffset;
-                        });
-                      }
-                    });
-                  }
+                    // Update previous offset after this frame (so current frame uses old value for animation)
+                    if (previousOffset != currentOffset) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          setState(() {
+                            _previousVerticalOffsets[index] = currentOffset;
+                          });
+                        }
+                      });
+                    }
 
-                  final widgetKey = widget.widgetKeys[index]!;
-                  final widgetHeight = widget.widgetSizes[index]?.height ?? 30;
+                    final widgetKey = widget.widgetKeys[index]!;
+                    final widgetHeight =
+                        widget.widgetSizes[index]?.height ?? 30;
 
-                  final widgetContent = widget.linesWithWidgets
-                      .firstWhere((l) => l.index == index)
-                      .line
-                      .rightWidget!;
+                    final widgetContent = widget.linesWithWidgets
+                        .firstWhere((l) => l.index == index)
+                        .line
+                        .rightWidget!;
 
-                  // If measuring, use IntrinsicWidth to measure natural width
-                  // Otherwise, apply uniform width constraint to ALL widgets
-                  final childWidget = constrainedWidth != null
-                      ? SizedBox(
-                          width: constrainedWidth,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: widgetContent,
+                    // If measuring, use IntrinsicWidth to measure natural width
+                    // Otherwise, apply uniform width constraint to ALL widgets
+                    final childWidget = constrainedWidth != null
+                        ? SizedBox(
+                            width: constrainedWidth,
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: widgetContent,
+                            ),
+                          )
+                        : IntrinsicWidth(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: widgetContent,
+                            ),
+                          );
+
+                    // Use regular Positioned - Y animates via animatedData (follows chart animation pace)
+                    // Use AnimatedContainer to animate offset changes separately (only when stacking changes)
+                    return Positioned(
+                      right: 0,
+                      top: baseY + previousOffset - widgetHeight / 2,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        curve: Curves.linear,
+                        transform: Matrix4.translationValues(
+                            0, currentOffset - previousOffset, 0),
+                        child: IgnorePointer(
+                          ignoring: false,
+                          child: RepaintBoundary(
+                            key: widgetKey,
+                            child: childWidget,
                           ),
-                        )
-                      : IntrinsicWidth(
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: widgetContent,
-                          ),
-                        );
-
-                  // Use regular Positioned - Y animates via animatedData (follows chart animation pace)
-                  // Use AnimatedContainer to animate offset changes separately (only when stacking changes)
-                  return Positioned(
-                    right: 0,
-                    top: baseY + previousOffset - widgetHeight / 2,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      curve: Curves.linear,
-                      transform: Matrix4.translationValues(
-                          0, currentOffset - previousOffset, 0),
-                      child: IgnorePointer(
-                        ignoring: false,
-                        child: RepaintBoundary(
-                          key: widgetKey,
-                          child: childWidget,
                         ),
                       ),
-                    ),
-                  );
+                    );
                 },
               ),
           ],
         ),
+          ),
       ),
+    ),
     );
+  }
+}
+
+/// Forwards hit tests to the child without rejecting when the position is outside
+/// the layout bounds. The overlay Stack uses content coordinates where the top-clamped
+/// pill is at negative y; without this wrapper the Stack would reject those taps.
+/// Do not remove: without it the top horizontal-line right widget is not clickable
+/// when [ExtraLinesData.rightWidgetOverlayPadding] top is less than ~40px.
+class _ForwardHitTestToChild extends SingleChildRenderObjectWidget {
+  const _ForwardHitTestToChild({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderForwardHitTestToChild();
+}
+
+class _RenderForwardHitTestToChild extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    result.add(BoxHitTestEntry(this, position));
+    return child!.hitTestChildren(result, position: position);
   }
 }
 
