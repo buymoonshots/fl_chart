@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:ui';
 
 import 'package:fl_chart/fl_chart.dart';
@@ -443,14 +442,6 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
       }
     }
 
-    // Calculate relative tolerance based on Y-axis range (0.5% like candlestick chart)
-    // This ensures duplicate detection works correctly for charts with different value ranges
-    final yRange = data.maxY - data.minY;
-    // Use 0.5% of Y-axis range as tolerance, or minimum 1 pixel worth of value
-    final tolerance = yRange > 0
-        ? max(yRange * 0.005, yRange / 1000)
-        : 0.0001; // Fallback for edge case where range is 0
-
     // Helper function to check if two widgets should stack based on their data Y values
     // and whether they're clamped or not
     bool shouldStackWidgets({
@@ -473,10 +464,10 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
         return currentIsClampedToTop == prevIsClampedToTop;
       }
 
-      // Both are non-clamped: only stack if they're at the same/similar data Y value
+      // Both are non-clamped: always run pixel-space collision check so that widgets
+      // that overlap in pixel space (e.g. close data Y but outside data tolerance) still stack.
       if (!currentIsClamped && !prevIsClamped) {
-        final dataYDiff = (currentDataY - prevDataY).abs();
-        return dataYDiff < tolerance || currentDataY == prevDataY;
+        return true;
       }
 
       return false;
