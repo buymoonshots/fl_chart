@@ -1161,7 +1161,10 @@ class HorizontalLine extends FlLine with EquatableMixin {
         rightWidgetPadding:
             lerpDouble(a.rightWidgetPadding, b.rightWidgetPadding, t)!,
         rightWidgetStackingSpacing: lerpDouble(
-            a.rightWidgetStackingSpacing, b.rightWidgetStackingSpacing, t)!,
+          a.rightWidgetStackingSpacing,
+          b.rightWidgetStackingSpacing,
+          t,
+        )!,
         clampToBounds: b.clampToBounds,
       );
 
@@ -1476,12 +1479,19 @@ class ExtraLinesData with EquatableMixin {
   /// [rightWidgetAdditionalStackingPadding] adds extra padding between stacked widgets
   /// beyond the [HorizontalLine.rightWidgetStackingSpacing]. This ensures stacked widgets
   /// have additional breathing room. Default is 4.0.
+  ///
+  /// [rightWidgetOverlayPadding] reserves space at the top and bottom of the chart so the
+  /// right-widget overlay can extend into it and clamped [HorizontalLine.rightWidget] pills
+  /// remain clickable. Prefer passing this instead of applying top/bottom padding on a
+  /// container around the chart: the scaffold uses it as margin so the overlay extends
+  /// into that space and hit-testing works. Default is [EdgeInsets.zero].
   const ExtraLinesData({
     this.horizontalLines = const [],
     this.verticalLines = const [],
     this.extraLinesOnTop = true,
     this.rightWidgetInternalPadding = 0.0,
     this.rightWidgetAdditionalStackingPadding = 4.0,
+    this.rightWidgetOverlayPadding = EdgeInsets.zero,
   });
 
   final List<HorizontalLine> horizontalLines;
@@ -1497,6 +1507,13 @@ class ExtraLinesData with EquatableMixin {
   /// [HorizontalLine.rightWidgetStackingSpacing]. This provides extra spacing
   /// for better visual separation when widgets stack. Default is 4.0.
   final double rightWidgetAdditionalStackingPadding;
+
+  /// Padding reserved at top and bottom so the right-widget overlay can extend into it.
+  /// When using [HorizontalLine.clampToBounds] with [rightWidget], set this to the
+  /// desired top/bottom inset (e.g. [EdgeInsets.only(top: 32, bottom: 32)]) so the
+  /// scaffold insets the chart and the overlay stays within bounds; clamped pills
+  /// remain clickable. Default is [EdgeInsets.zero].
+  final EdgeInsets rightWidgetOverlayPadding;
 
   /// Lerps a [ExtraLinesData] based on [t] value, check [Tween.lerp].
   static ExtraLinesData lerp(ExtraLinesData a, ExtraLinesData b, double t) =>
@@ -1522,6 +1539,11 @@ class ExtraLinesData with EquatableMixin {
           b.rightWidgetAdditionalStackingPadding,
           t,
         )!,
+        rightWidgetOverlayPadding: EdgeInsets.lerp(
+          a.rightWidgetOverlayPadding,
+          b.rightWidgetOverlayPadding,
+          t,
+        )!,
       );
 
   /// Used for equality check, see [EquatableMixin].
@@ -1532,6 +1554,7 @@ class ExtraLinesData with EquatableMixin {
         extraLinesOnTop,
         rightWidgetInternalPadding,
         rightWidgetAdditionalStackingPadding,
+        rightWidgetOverlayPadding,
       ];
 }
 
