@@ -23,37 +23,31 @@ void main() {
       const viewSize = Size(400, 400);
       final data = PieChartData(
         sections: [
-          PieChartSectionData(
-            value: 10,
-          ),
-          PieChartSectionData(
-            value: 20,
-          ),
-          PieChartSectionData(
-            value: 30,
-          ),
+          PieChartSectionData(value: 10),
+          PieChartSectionData(value: 20),
+          PieChartSectionData(value: 30),
         ],
       );
 
       final pieChartPainter = PieChartPainter();
-      final holder =
-          PaintHolder<PieChartData>(data, data, TextScaler.noScaling);
+      final holder = PaintHolder<PieChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+      );
 
       final mockUtils = MockUtils();
       Utils.changeInstance(mockUtils);
-      when(mockUtils.getThemeAwareTextStyle(any, any))
-          .thenAnswer((realInvocation) => textStyle1);
+      when(
+        mockUtils.getThemeAwareTextStyle(any, any),
+      ).thenAnswer((realInvocation) => textStyle1);
       when(mockUtils.radians(any)).thenAnswer((realInvocation) => 12);
 
       final mockBuildContext = MockBuildContext();
       final mockCanvasWrapper = MockCanvasWrapper();
       when(mockCanvasWrapper.size).thenAnswer((realInvocation) => viewSize);
       when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
-      pieChartPainter.paint(
-        mockBuildContext,
-        mockCanvasWrapper,
-        holder,
-      );
+      pieChartPainter.paint(mockBuildContext, mockCanvasWrapper, holder);
 
       verify(mockCanvasWrapper.drawPath(any, any)).called(3);
       Utils.changeInstance(utilsMainInstance);
@@ -68,10 +62,12 @@ void main() {
         PieChartSectionData(value: 30),
         PieChartSectionData(value: 40),
       ];
-      expect(
-        PieChartPainter().calculateSectionsAngle(sections, 100),
-        [36, 72, 108, 144],
-      );
+      expect(PieChartPainter().calculateSectionsAngle(sections, 100), [
+        36,
+        72,
+        108,
+        144,
+      ]);
     });
 
     test('test 2', () {
@@ -81,10 +77,12 @@ void main() {
         PieChartSectionData(value: 10),
         PieChartSectionData(value: 10),
       ];
-      expect(
-        PieChartPainter().calculateSectionsAngle(sections, 40),
-        [90, 90, 90, 90],
-      );
+      expect(PieChartPainter().calculateSectionsAngle(sections, 40), [
+        90,
+        90,
+        90,
+        90,
+      ]);
     });
   });
 
@@ -92,13 +90,14 @@ void main() {
     test('test 1', () {
       const viewSize = Size(200, 200);
 
-      final data = PieChartData(
-        centerSpaceColor: MockData.color1,
-      );
+      final data = PieChartData(centerSpaceColor: MockData.color1);
 
       final barChartPainter = PieChartPainter();
-      final holder =
-          PaintHolder<PieChartData>(data, data, TextScaler.noScaling);
+      final holder = PaintHolder<PieChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+      );
 
       final mockCanvasWrapper = MockCanvasWrapper();
       when(mockCanvasWrapper.size).thenAnswer((realInvocation) => viewSize);
@@ -123,17 +122,17 @@ void main() {
 
       final data = PieChartData(
         sections: List.generate(2, (i) {
-          return PieChartSectionData(
-            value: 10,
-            title: '$i%',
-          );
+          return PieChartSectionData(value: 10, title: '$i%');
         }),
         titleSunbeamLayout: true,
       );
 
       final pieChartPainter = PieChartPainter();
-      final holder =
-          PaintHolder<PieChartData>(data, data, TextScaler.noScaling);
+      final holder = PaintHolder<PieChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+      );
 
       final mockBuildContext = MockBuildContext();
       final mockCanvasWrapper = MockCanvasWrapper();
@@ -142,8 +141,9 @@ void main() {
 
       final mockUtils = MockUtils();
       Utils.changeInstance(mockUtils);
-      when(mockUtils.getThemeAwareTextStyle(any, any))
-          .thenAnswer((realInvocation) => textStyle1);
+      when(
+        mockUtils.getThemeAwareTextStyle(any, any),
+      ).thenAnswer((realInvocation) => textStyle1);
       when(mockUtils.radians(any)).thenAnswer((realInvocation) => 12);
 
       final centerRadius = pieChartPainter.calculateCenterRadius(
@@ -181,19 +181,17 @@ void main() {
           color: MockData.color2,
           radius: radius,
           value: 10,
-          borderSide: const BorderSide(
-            color: MockData.color3,
-            width: 3,
-          ),
+          borderSide: const BorderSide(color: MockData.color3, width: 3),
         ),
       ];
-      final data = PieChartData(
-        sections: sections,
-      );
+      final data = PieChartData(sections: sections);
 
       final barChartPainter = PieChartPainter();
-      final holder =
-          PaintHolder<PieChartData>(data, data, TextScaler.noScaling);
+      final holder = PaintHolder<PieChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+      );
 
       final mockCanvasWrapper = MockCanvasWrapper();
       when(mockCanvasWrapper.size).thenAnswer((realInvocation) => viewSize);
@@ -205,20 +203,13 @@ void main() {
         radius: radius + centerSpace,
       );
       final results = verifyInOrder([
-        mockCanvasWrapper.saveLayer(
-          rect,
-          any,
-        ),
+        mockCanvasWrapper.saveLayer(rect, any),
         mockCanvasWrapper.drawCircle(
           const Offset(100, 100),
           10 + 30,
           captureAny,
         ),
-        mockCanvasWrapper.drawCircle(
-          const Offset(100, 100),
-          10,
-          captureAny,
-        ),
+        mockCanvasWrapper.drawCircle(const Offset(100, 100), 10, captureAny),
         mockCanvasWrapper.restore(),
       ]);
       final result = results[1];
@@ -260,15 +251,19 @@ void main() {
       );
 
       final barChartPainter = PieChartPainter();
-      final holder =
-          PaintHolder<PieChartData>(data, data, TextScaler.noScaling);
+      final holder = PaintHolder<PieChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+      );
 
       final mockCanvasWrapper = MockCanvasWrapper();
       when(mockCanvasWrapper.size).thenAnswer((realInvocation) => viewSize);
       when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
       final results = <Map<String, dynamic>>[];
-      when(mockCanvasWrapper.drawPath(captureAny, captureAny))
-          .thenAnswer((inv) {
+      when(mockCanvasWrapper.drawPath(captureAny, captureAny)).thenAnswer((
+        inv,
+      ) {
         final paint = inv.positionalArguments[1] as Paint;
         results.add({
           'path': inv.positionalArguments[0] as Path,
@@ -583,6 +578,49 @@ void main() {
           .reduce((a, b) => a + b);
       expect(path3Length, 210.1807098388672);
     });
+
+    test('uses rounded path when section has cornerRadius', () {
+      final section = PieChartSectionData(
+        color: MockData.color1,
+        cornerRadius: 8,
+        radius: 40,
+        value: 1,
+      );
+      final barChartPainter = PieChartPainter();
+
+      final roundedPath = barChartPainter.generateSectionPath(
+        section,
+        0,
+        0,
+        90,
+        const Offset(100, 100),
+        10,
+      );
+      final squarePath = barChartPainter.generateSectionPath(
+        section.copyWith(cornerRadius: 0),
+        0,
+        0,
+        90,
+        const Offset(100, 100),
+        10,
+      );
+
+      expect(HelperMethods.equalsPaths(roundedPath, squarePath), false);
+      expect(roundedPath.contains(const Offset(121, 121)), true);
+    });
+
+    test('applies section space as angular inset for rounded sections', () {
+      final angles = PieChartPainter().applySectionSpaceToRoundedSection(
+        4,
+        0,
+        Utils().radians(90),
+        10,
+        40,
+      );
+
+      expect(angles.startRadians, closeTo(0.0666, tolerance));
+      expect(angles.sweepRadians, closeTo(1.4374, tolerance));
+    });
   });
 
   group('createRectPathAroundLine()', () {
@@ -632,8 +670,9 @@ void main() {
       when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
 
       final results = <Map<String, dynamic>>[];
-      when(mockCanvasWrapper.drawPath(captureAny, captureAny))
-          .thenAnswer((inv) {
+      when(mockCanvasWrapper.drawPath(captureAny, captureAny)).thenAnswer((
+        inv,
+      ) {
         final paint = inv.positionalArguments[1] as Paint;
         results.add({
           'path': inv.positionalArguments[0] as Path,
@@ -643,26 +682,10 @@ void main() {
       });
 
       barChartPainter
-        ..drawSection(
-          data.sections[0],
-          MockData.path1,
-          mockCanvasWrapper,
-        )
-        ..drawSection(
-          data.sections[1],
-          MockData.path2,
-          mockCanvasWrapper,
-        )
-        ..drawSection(
-          data.sections[2],
-          MockData.path3,
-          mockCanvasWrapper,
-        )
-        ..drawSection(
-          data.sections[3],
-          MockData.path4,
-          mockCanvasWrapper,
-        );
+        ..drawSection(data.sections[0], MockData.path1, mockCanvasWrapper)
+        ..drawSection(data.sections[1], MockData.path2, mockCanvasWrapper)
+        ..drawSection(data.sections[2], MockData.path3, mockCanvasWrapper)
+        ..drawSection(data.sections[3], MockData.path4, mockCanvasWrapper);
 
       expect(results.length, 4);
 
@@ -716,8 +739,9 @@ void main() {
       when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
 
       final results = <Map<String, dynamic>>[];
-      when(mockCanvasWrapper.drawPath(captureAny, captureAny))
-          .thenAnswer((inv) {
+      when(mockCanvasWrapper.drawPath(captureAny, captureAny)).thenAnswer((
+        inv,
+      ) {
         final paint = inv.positionalArguments[1] as Paint;
         results.add({
           'path': inv.positionalArguments[0] as Path,
@@ -794,14 +818,13 @@ void main() {
 
       final clipPathResults = <Map<String, dynamic>>[];
       when(mockCanvasWrapper.clipPath(captureAny)).thenAnswer((inv) {
-        clipPathResults.add({
-          'path': inv.positionalArguments[0] as Path,
-        });
+        clipPathResults.add({'path': inv.positionalArguments[0] as Path});
       });
 
       final drawPathResults = <Map<String, dynamic>>[];
-      when(mockCanvasWrapper.drawPath(captureAny, captureAny))
-          .thenAnswer((inv) {
+      when(mockCanvasWrapper.drawPath(captureAny, captureAny)).thenAnswer((
+        inv,
+      ) {
         final paint = inv.positionalArguments[1] as Paint;
         drawPathResults.add({
           'path': inv.positionalArguments[0] as Path,
@@ -852,10 +875,7 @@ void main() {
       expect(drawPathResults.length, 4);
 
       expect(drawPathResults[0]['path'], MockData.path1);
-      expect(
-        drawPathResults[0]['paint_color'],
-        isSameColorAs(MockData.color1),
-      );
+      expect(drawPathResults[0]['paint_color'], isSameColorAs(MockData.color1));
       expect(drawPathResults[0]['paint_style'], PaintingStyle.stroke);
       expect(
         drawPathResults[0]['paint_stroke_width'],
@@ -863,10 +883,7 @@ void main() {
       );
 
       expect(drawPathResults[1]['path'], MockData.path2);
-      expect(
-        drawPathResults[1]['paint_color'],
-        isSameColorAs(MockData.color2),
-      );
+      expect(drawPathResults[1]['paint_color'], isSameColorAs(MockData.color2));
       expect(drawPathResults[1]['paint_style'], PaintingStyle.stroke);
       expect(
         drawPathResults[1]['paint_stroke_width'],
@@ -874,10 +891,7 @@ void main() {
       );
 
       expect(drawPathResults[2]['path'], MockData.path3);
-      expect(
-        drawPathResults[2]['paint_color'],
-        isSameColorAs(MockData.color3),
-      );
+      expect(drawPathResults[2]['paint_color'], isSameColorAs(MockData.color3));
       expect(drawPathResults[2]['paint_style'], PaintingStyle.stroke);
       expect(
         drawPathResults[2]['paint_stroke_width'],
@@ -885,10 +899,7 @@ void main() {
       );
 
       expect(drawPathResults[3]['path'], MockData.path4);
-      expect(
-        drawPathResults[3]['paint_color'],
-        isSameColorAs(MockData.color4),
-      );
+      expect(drawPathResults[3]['paint_color'], isSameColorAs(MockData.color4));
       expect(drawPathResults[3]['paint_style'], PaintingStyle.stroke);
       expect(
         drawPathResults[3]['paint_stroke_width'],
@@ -896,6 +907,40 @@ void main() {
       );
 
       verify(mockCanvasWrapper.restore()).called(4);
+    });
+
+    test('paints border gradient when border color is transparent', () {
+      const viewSize = Size(200, 200);
+      final section = PieChartSectionData(
+        borderGradient: MockData.gradient1,
+        borderSide: const BorderSide(
+          color: Color(0x00000000),
+          width: 2,
+        ),
+      );
+      final barChartPainter = PieChartPainter();
+
+      final mockCanvasWrapper = MockCanvasWrapper();
+      when(mockCanvasWrapper.size).thenAnswer((realInvocation) => viewSize);
+      when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
+
+      Paint? capturedPaint;
+      when(mockCanvasWrapper.drawPath(captureAny, captureAny)).thenAnswer((
+        inv,
+      ) {
+        capturedPaint = inv.positionalArguments[1] as Paint;
+      });
+
+      barChartPainter.drawSectionStroke(
+        section,
+        MockData.path1,
+        mockCanvasWrapper,
+        viewSize,
+      );
+
+      expect(capturedPaint?.shader, isNotNull);
+      expect(capturedPaint?.strokeWidth, 4);
+      expect(capturedPaint?.style, PaintingStyle.stroke);
     });
   });
 
@@ -989,8 +1034,11 @@ void main() {
         ],
       );
       final barChartPainter = PieChartPainter();
-      final holder =
-          PaintHolder<PieChartData>(data, data, TextScaler.noScaling);
+      final holder = PaintHolder<PieChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+      );
 
       expect(
         barChartPainter
@@ -1252,15 +1300,12 @@ void main() {
       );
 
       final result = barChartPainter.getBadgeOffsets(viewSize, holder);
-      expect(
-        result,
-        {
-          0: const Offset(176.0845213036123, 124.7213595499958),
-          1: const Offset(124.7213595499958, 176.0845213036123),
-          2: const Offset(23.915478696387723, 124.7213595499958),
-          3: const Offset(124.72135954999578, 23.91547869638771),
-        },
-      );
+      expect(result, {
+        0: const Offset(176.0845213036123, 124.7213595499958),
+        1: const Offset(124.7213595499958, 176.0845213036123),
+        2: const Offset(23.915478696387723, 124.7213595499958),
+        3: const Offset(124.72135954999578, 23.91547869638771),
+      });
     });
   });
 }

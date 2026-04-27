@@ -38,9 +38,7 @@ class PieChartData extends BaseChartData with EquatableMixin {
         startDegreeOffset = startDegreeOffset ?? 0,
         pieTouchData = pieTouchData ?? PieTouchData(),
         titleSunbeamLayout = titleSunbeamLayout ?? false,
-        super(
-          borderData: borderData ?? FlBorderData(show: false),
-        );
+        super(borderData: borderData ?? FlBorderData(show: false));
 
   /// Defines showing sections of the [PieChart].
   final List<PieChartSectionData> sections;
@@ -108,8 +106,11 @@ class PieChartData extends BaseChartData with EquatableMixin {
         ),
         pieTouchData: b.pieTouchData,
         sectionsSpace: lerpDouble(a.sectionsSpace, b.sectionsSpace, t),
-        startDegreeOffset:
-            lerpDouble(a.startDegreeOffset, b.startDegreeOffset, t),
+        startDegreeOffset: lerpDouble(
+          a.startDegreeOffset,
+          b.startDegreeOffset,
+          t,
+        ),
         sections: lerpPieChartSectionDataList(a.sections, b.sections, t),
         titleSunbeamLayout: b.titleSunbeamLayout,
       );
@@ -162,6 +163,8 @@ class PieChartSectionData with EquatableMixin {
     this.titleStyle,
     String? title,
     BorderSide? borderSide,
+    this.borderGradient,
+    double? cornerRadius,
     this.badgeWidget,
     double? titlePositionPercentageOffset,
     double? badgePositionPercentageOffset,
@@ -171,6 +174,7 @@ class PieChartSectionData with EquatableMixin {
         showTitle = showTitle ?? true,
         title = title ?? (value == null ? '' : value.toString()),
         borderSide = borderSide ?? const BorderSide(width: 0),
+        cornerRadius = (cornerRadius ?? 0).clamp(0, double.infinity).toDouble(),
         titlePositionPercentageOffset = titlePositionPercentageOffset ?? 0.5,
         badgePositionPercentageOffset = badgePositionPercentageOffset ?? 0.5;
 
@@ -203,6 +207,15 @@ class PieChartSectionData with EquatableMixin {
   /// Defines border stroke around the section
   final BorderSide borderSide;
 
+  /// Defines the gradient of section border stroke.
+  ///
+  /// If specified, overrides [borderSide.color]. [borderSide.width] still
+  /// controls the stroke width.
+  final Gradient? borderGradient;
+
+  /// Defines corner radius for rounded edges.
+  final double cornerRadius;
+
   /// Defines a widget that represents the section.
   ///
   /// This can be anything from a text, an image, an animation, and even a combination of widgets.
@@ -234,6 +247,8 @@ class PieChartSectionData with EquatableMixin {
     TextStyle? titleStyle,
     String? title,
     BorderSide? borderSide,
+    Gradient? borderGradient,
+    double? cornerRadius,
     Widget? badgeWidget,
     double? titlePositionPercentageOffset,
     double? badgePositionPercentageOffset,
@@ -247,6 +262,8 @@ class PieChartSectionData with EquatableMixin {
         titleStyle: titleStyle ?? this.titleStyle,
         title: title ?? this.title,
         borderSide: borderSide ?? this.borderSide,
+        borderGradient: borderGradient ?? this.borderGradient,
+        cornerRadius: cornerRadius ?? this.cornerRadius,
         badgeWidget: badgeWidget ?? this.badgeWidget,
         titlePositionPercentageOffset:
             titlePositionPercentageOffset ?? this.titlePositionPercentageOffset,
@@ -269,6 +286,8 @@ class PieChartSectionData with EquatableMixin {
         titleStyle: TextStyle.lerp(a.titleStyle, b.titleStyle, t),
         title: b.title,
         borderSide: BorderSide.lerp(a.borderSide, b.borderSide, t),
+        borderGradient: Gradient.lerp(a.borderGradient, b.borderGradient, t),
+        cornerRadius: lerpDouble(a.cornerRadius, b.cornerRadius, t),
         badgeWidget: b.badgeWidget,
         titlePositionPercentageOffset: lerpDouble(
           a.titlePositionPercentageOffset,
@@ -293,6 +312,8 @@ class PieChartSectionData with EquatableMixin {
         titleStyle,
         title,
         borderSide,
+        borderGradient,
+        cornerRadius,
         badgeWidget,
         titlePositionPercentageOffset,
         badgePositionPercentageOffset,

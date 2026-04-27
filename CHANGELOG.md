@@ -1,4 +1,6 @@
 ## newVersion
+* **FEATURE** Add `cornerRadius` support to `PieChartSectionData` so pie and donut chart segments can render rounded edges.
+* **FEATURE** Add `borderGradient` support to `PieChartSectionData` so pie and donut chart segment borders can render gradient strokes.
 * **FEATURE** Add `extraLinesData` support to [CandlestickChart](https://github.com/imaNNeo/fl_chart/blob/main/repo_files/documentations/candlestick_chart.md). You can now draw horizontal and vertical lines on candlestick charts, similar to LineChart. Useful for showing support/resistance levels, moving averages, or other reference lines.
 * **FEATURE** Add `maskData` support to [CandlestickChart](https://github.com/imaNNeo/fl_chart/blob/main/repo_files/documentations/candlestick_chart.md). You can now draw masks when a point is selected, with customizable positioning (right, left, top, bottom) and styling. The mask automatically excludes the candlestick body to provide clean visual separation.
 * **FEATURE** Add `maskData` support to [LineChart](https://github.com/imaNNeo/fl_chart/blob/main/repo_files/documentations/line_chart.md). You can now draw masks when a point is selected, with customizable positioning (right, left, top, bottom) and styling. Useful for highlighting selected data points with overlay effects.

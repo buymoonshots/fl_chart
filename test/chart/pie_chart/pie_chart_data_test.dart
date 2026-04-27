@@ -12,10 +12,7 @@ void main() {
       expect(
         pieChartData1 ==
             pieChartData1Clone.copyWith(
-              borderData: FlBorderData(
-                show: false,
-                border: Border.all(),
-              ),
+              borderData: FlBorderData(show: false, border: Border.all()),
             ),
         true,
       );
@@ -23,47 +20,30 @@ void main() {
       expect(
         pieChartData1 ==
             pieChartData1Clone.copyWith(
-              borderData: FlBorderData(
-                show: true,
-                border: Border.all(),
-              ),
+              borderData: FlBorderData(show: true, border: Border.all()),
             ),
         false,
       );
 
       expect(
-        pieChartData1 ==
-            pieChartData1Clone.copyWith(
-              startDegreeOffset: 33,
-            ),
+        pieChartData1 == pieChartData1Clone.copyWith(startDegreeOffset: 33),
         false,
       );
 
       expect(
         pieChartData1 ==
             PieChartData(
-              borderData: FlBorderData(
-                show: false,
-                border: Border.all(),
-              ),
+              borderData: FlBorderData(show: false, border: Border.all()),
               startDegreeOffset: 0,
               centerSpaceColor: Colors.white,
               centerSpaceRadius: 12,
-              pieTouchData: PieTouchData(
-                enabled: false,
-              ),
+              pieTouchData: PieTouchData(enabled: false),
               sectionsSpace: 44,
             ),
         false,
       );
 
-      expect(
-        pieChartData1 ==
-            pieChartData1Clone.copyWith(
-              sections: [],
-            ),
-        false,
-      );
+      expect(pieChartData1 == pieChartData1Clone.copyWith(sections: []), false);
 
       expect(
         pieChartData1 ==
@@ -103,59 +83,92 @@ void main() {
 
       expect(
         pieChartData1 ==
-            pieChartData1Clone.copyWith(
-              centerSpaceColor: Colors.cyan,
-            ),
+            pieChartData1Clone.copyWith(centerSpaceColor: Colors.cyan),
+        false,
+      );
+
+      expect(
+        pieChartData1 == pieChartData1Clone.copyWith(centerSpaceRadius: 44),
         false,
       );
 
       expect(
         pieChartData1 ==
-            pieChartData1Clone.copyWith(
-              centerSpaceRadius: 44,
-            ),
+            pieChartData1Clone.copyWith(pieTouchData: PieTouchData()),
         false,
       );
 
       expect(
-        pieChartData1 ==
-            pieChartData1Clone.copyWith(
-              pieTouchData: PieTouchData(),
-            ),
+        pieChartData1 == pieChartData1Clone.copyWith(sectionsSpace: 44.000001),
         false,
       );
 
       expect(
-        pieChartData1 ==
-            pieChartData1Clone.copyWith(
-              sectionsSpace: 44.000001,
-            ),
-        false,
-      );
-
-      expect(
-        pieChartData1 ==
-            pieChartData1Clone.copyWith(
-              titleSunbeamLayout: true,
-            ),
+        pieChartData1 == pieChartData1Clone.copyWith(titleSunbeamLayout: true),
         false,
       );
     });
+
+    test(
+      'PieChartSectionData custom fields are copied, lerped, and compared',
+      () {
+        const borderGradient = LinearGradient(
+          colors: [Colors.red, Colors.blue],
+        );
+        const nextBorderGradient = LinearGradient(
+          colors: [Colors.green, Colors.yellow],
+        );
+        final section = PieChartSectionData(
+          borderGradient: borderGradient,
+          cornerRadius: 6,
+        );
+
+        expect(section.cornerRadius, 6);
+        expect(section.borderGradient, borderGradient);
+        expect(PieChartSectionData(cornerRadius: -1).cornerRadius, 0);
+        expect(section.copyWith(cornerRadius: 12).cornerRadius, 12);
+        expect(
+          section.copyWith(borderGradient: nextBorderGradient).borderGradient,
+          nextBorderGradient,
+        );
+        expect(section == section.copyWith(), true);
+        expect(section == section.copyWith(cornerRadius: 7), false);
+        expect(
+          section == section.copyWith(borderGradient: nextBorderGradient),
+          false,
+        );
+        expect(
+          PieChartSectionData.lerp(
+            PieChartSectionData(cornerRadius: 4),
+            PieChartSectionData(
+              borderGradient: borderGradient,
+              cornerRadius: 12,
+            ),
+            0.25,
+          ).cornerRadius,
+          6,
+        );
+        expect(
+          PieChartSectionData.lerp(
+            PieChartSectionData(),
+            PieChartSectionData(borderGradient: borderGradient),
+            0.25,
+          ).borderGradient,
+          isNotNull,
+        );
+      },
+    );
 
     test('PieTouchData equality test', () {
       final sample1 = PieTouchData(
         touchCallback: (event, response) {},
         enabled: true,
       );
-      final sample2 = PieTouchData(
-        enabled: true,
-      );
+      final sample2 = PieTouchData(enabled: true);
 
       expect(sample1 == sample2, false);
 
-      final disabled = PieTouchData(
-        enabled: false,
-      );
+      final disabled = PieTouchData(enabled: false);
       expect(sample1 == disabled, false);
 
       final zeroLongPressDuration = PieTouchData(
