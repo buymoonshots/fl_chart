@@ -464,7 +464,6 @@ abstract class AxisChartPainter<D extends AxisChartData>
         }
         }
       }
-    }
   }
 
   void drawVerticalLines(
