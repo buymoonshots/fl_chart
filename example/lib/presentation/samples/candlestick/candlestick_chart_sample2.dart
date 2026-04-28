@@ -27,7 +27,7 @@ class CandlestickChartSample2State extends State<CandlestickChartSample2> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       height: 600, // Fixed height to work within SliverMasonryGrid
       child: Column(
         children: [
@@ -114,13 +114,13 @@ class CandlestickChartSample2State extends State<CandlestickChartSample2> {
                     show: true,
                     getDrawingHorizontalLine: (value) {
                       return FlLine(
-                        color: Colors.grey.withOpacity(0.3),
+                        color: Colors.grey.withValues(alpha: 0.3),
                         strokeWidth: 1,
                       );
                     },
                     getDrawingVerticalLine: (value) {
                       return FlLine(
-                        color: Colors.grey.withOpacity(0.3),
+                        color: Colors.grey.withValues(alpha: 0.3),
                         strokeWidth: 1,
                       );
                     },
@@ -172,7 +172,7 @@ class CandlestickChartSample2State extends State<CandlestickChartSample2> {
                   showingTooltipIndicators: showingTooltipIndicators,
                   maskData: CandlestickMaskData(
                     show: true,
-                    color: Colors.blue.withOpacity(0.3),
+                    color: Colors.blue.withValues(alpha: 0.3),
                     horizontalMaskSize: double.infinity,
                     verticalMaskSize: double.infinity,
                     maskPosition: maskPosition,

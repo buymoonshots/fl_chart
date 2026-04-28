@@ -75,7 +75,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
   // Vertical labels with showOnTopOfTheChartBoxArea are positioned outside chart bounds
   // This offset ensures clamped lines are clearly above/below those labels
   // but not so far that they're outside the visible container
-  static const double _clampLabelOffset = 25.0;
+  static const double _clampLabelOffset = 25;
 
   // Map to store widget sizes and positions for horizontal line right widgets
   final Map<int, Size> _rightWidgetSizes = {};
@@ -86,7 +86,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
   final Map<int, GlobalKey> _trailingWidgetKeys = {};
 
   // Track previous right widget padding for smooth animation when widgets are removed
-  double _previousRightWidgetPadding = 0.0;
+  double _previousRightWidgetPadding = 0;
 
   FlTransformationConfig get _transformationConfig =>
       widget.transformationConfig;
@@ -200,7 +200,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
     // Use animated data for positioning if available, otherwise use target data
     final dataToUse = widget.animatedData ?? widget.data;
     final extraLines = dataToUse.extraLinesData.horizontalLines;
-    for (int i = 0; i < extraLines.length; i++) {
+    for (var i = 0; i < extraLines.length; i++) {
       if (extraLines[i].rightWidget != null) {
         lines.add((line: extraLines[i], index: i));
       }
@@ -214,7 +214,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
       _getHorizontalLinesWithWidgetsFromTarget() {
     final lines = <({HorizontalLine line, int index})>[];
     final extraLines = widget.data.extraLinesData.horizontalLines;
-    for (int i = 0; i < extraLines.length; i++) {
+    for (var i = 0; i < extraLines.length; i++) {
       if (extraLines[i].rightWidget != null) {
         lines.add((line: extraLines[i], index: i));
       }
@@ -224,7 +224,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
 
   /// Measures widget sizes and updates state
   void _measureRightWidgets() {
-    bool hasChanges = false;
+    var hasChanges = false;
     for (final entry in _rightWidgetKeys.entries) {
       final context = entry.value.currentContext;
       if (context != null) {
@@ -244,7 +244,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
 
   /// Measures trailing widget sizes and updates state
   void _measureTrailingWidgets() {
-    bool hasChanges = false;
+    var hasChanges = false;
     for (final entry in _trailingWidgetKeys.entries) {
       final context = entry.value.currentContext;
       if (context != null) {
@@ -333,7 +333,6 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
     // Normal case: calculate current padding from animated data
     final currentPadding = _calculateRightWidgetPadding(
       chartHeight,
-      useTargetData: false,
     );
 
     // If we're removing widgets, return 0 (target padding)
@@ -388,7 +387,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
     final bottomClampedPositions = <({int index, double originalY})>[];
 
     // Calculate Y position for each line
-    for (int i = 0; i < linesWithWidgets.length; i++) {
+    for (var i = 0; i < linesWithWidgets.length; i++) {
       final lineData = linesWithWidgets[i];
       final line = lineData.line;
       final index = lineData.index;
@@ -402,7 +401,6 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
           line.y,
           viewSize,
           chartVirtualRect,
-          shouldClamp: false,
         );
         nonClampedPositions.add((index: index, y: pixelY, originalY: line.y));
       } else if (line.clampToBounds) {
@@ -482,12 +480,12 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
           data.extraLinesData.rightWidgetAdditionalStackingPadding;
 
       // Start from base clamped position
-      double currentY = baseClampedY;
+      const currentY = baseClampedY;
       double maxVerticalOffset = 0;
 
       // Check for collisions with previously positioned widgets
       // Only stack with other top-clamped widgets (same edge)
-      for (int j = 0; j < positions.length; j++) {
+      for (var j = 0; j < positions.length; j++) {
         final prevPos = positions[j];
 
         // Get previous widget's data Y value
@@ -532,17 +530,19 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
         }
       }
 
-      positions.add((
-        index: clampedData.index,
-        y: currentY,
-        verticalOffset: maxVerticalOffset,
-        isClamped: true,
-        isClampedToTop: true,
-      ));
+      positions.add(
+        (
+          index: clampedData.index,
+          y: currentY,
+          verticalOffset: maxVerticalOffset,
+          isClamped: true,
+          isClampedToTop: true,
+        ),
+      );
     }
 
     // Process non-clamped widgets: use existing collision detection
-    for (int i = 0; i < nonClampedPositions.length; i++) {
+    for (var i = 0; i < nonClampedPositions.length; i++) {
       final posData = nonClampedPositions[i];
       final currentWidgetSize = _rightWidgetSizes[posData.index];
       final currentHeight = currentWidgetSize?.height ?? 30.0;
@@ -556,7 +556,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
 
       // Check for collisions with previous widgets
       // Only stack with other non-clamped widgets at the same/similar data Y value
-      for (int j = 0; j < positions.length; j++) {
+      for (var j = 0; j < positions.length; j++) {
         final prevPos = positions[j];
 
         // Get previous widget's data Y value
@@ -604,13 +604,15 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
         }
       }
 
-      positions.add((
-        index: posData.index,
-        y: currentY,
-        verticalOffset: maxVerticalOffset,
-        isClamped: false,
-        isClampedToTop: false,
-      ));
+      positions.add(
+        (
+          index: posData.index,
+          y: currentY,
+          verticalOffset: maxVerticalOffset,
+          isClamped: false,
+          isClampedToTop: false,
+        ),
+      );
     }
 
     // Process bottom-clamped widgets: use collision detection for proper stacking
@@ -627,12 +629,12 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
           data.extraLinesData.rightWidgetAdditionalStackingPadding;
 
       // Start from base clamped position
-      double currentY = baseBottomClampedY;
+      final currentY = baseBottomClampedY;
       double maxVerticalOffset = 0;
 
       // Check for collisions with previously positioned widgets
       // Only stack with other bottom-clamped widgets (same edge)
-      for (int j = 0; j < positions.length; j++) {
+      for (var j = 0; j < positions.length; j++) {
         final prevPos = positions[j];
 
         // Get previous widget's data Y value
@@ -678,13 +680,15 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
         }
       }
 
-      positions.add((
-        index: clampedData.index,
-        y: currentY,
-        verticalOffset: maxVerticalOffset,
-        isClamped: true,
-        isClampedToTop: false,
-      ));
+      positions.add(
+        (
+          index: clampedData.index,
+          y: currentY,
+          verticalOffset: maxVerticalOffset,
+          isClamped: true,
+          isClampedToTop: false,
+        ),
+      );
     }
 
     // Final sort by Y position (top to bottom) to ensure proper rendering order
@@ -787,7 +791,7 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
       return bars;
     }
 
-    for (int i = 0; i < data.lineBarsData.length; i++) {
+    for (var i = 0; i < data.lineBarsData.length; i++) {
       final barData = data.lineBarsData[i];
       if (barData.trailingWidget != null && barData.show) {
         // Find the last visible spot (handle null spots that split lines)
@@ -803,7 +807,9 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
   /// Finds the last visible spot in a line chart bar data
   /// Handles null spots that create line segments - finds last spot in last segment
   FlSpot? _findLastVisibleSpot(
-      LineChartBarData barData, LineChartData chartData) {
+    LineChartBarData barData,
+    LineChartData chartData,
+  ) {
     if (barData.spots.isEmpty) return null;
 
     // Find the last valid (non-null) spot
@@ -981,7 +987,6 @@ class _AxisChartScaffoldWidgetState extends State<AxisChartScaffoldWidget> {
     final widgets = <Widget>[
       AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        curve: Curves.linear,
         margin: margin,
         decoration: BoxDecoration(border: borderData),
         child: child,
@@ -1257,7 +1262,7 @@ class _RightWidgetOverlayState extends State<_RightWidgetOverlay> {
     // The Stack is wrapped in [_ForwardHitTestToChild] so the top pill (at negative y) still receives
     // taps when the passed padding is less than _clampLabelOffset + half pill height.
     const clampOffset = _AxisChartScaffoldWidgetState._clampLabelOffset;
-    double maxHalfHeight = 15.0; // default half-height when not yet measured
+    var maxHalfHeight = 15.0; // default half-height when not yet measured
     for (final size in widget.widgetSizes.values) {
       final half = size.height / 2;
       if (half > maxHalfHeight) maxHalfHeight = half;
@@ -1265,7 +1270,9 @@ class _RightWidgetOverlayState extends State<_RightWidgetOverlay> {
     final desiredExpansion = clampOffset + maxHalfHeight;
     final expansionAtTop = desiredExpansion.clamp(0.0, chartRect.top);
     final expansionAtBottom = desiredExpansion.clamp(
-        0.0, widget.parentSize.height - chartRect.bottom);
+      0.0,
+      widget.parentSize.height - chartRect.bottom,
+    );
 
     final overlayTop = chartRect.top - expansionAtTop;
     final overlayBottom =
@@ -1363,11 +1370,13 @@ class _RightWidgetOverlayState extends State<_RightWidgetOverlay> {
                         top: lineY - actualLineToUse.strokeWidth / 2,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
-                          curve: Curves.linear,
                           transform: position.isClamped
                               ? Matrix4.identity()
                               : Matrix4.translationValues(
-                                  0, currentOffset - previousOffset, 0),
+                                  0,
+                                  currentOffset - previousOffset,
+                                  0,
+                                ),
                           child: CustomPaint(
                             size: Size(
                               lineLength,
@@ -1445,9 +1454,11 @@ class _RightWidgetOverlayState extends State<_RightWidgetOverlay> {
                         top: baseY + previousOffset - widgetHeight / 2,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
-                          curve: Curves.linear,
                           transform: Matrix4.translationValues(
-                              0, currentOffset - previousOffset, 0),
+                            0,
+                            currentOffset - previousOffset,
+                            0,
+                          ),
                           child: IgnorePointer(
                             ignoring: false,
                             child: RepaintBoundary(
@@ -1650,7 +1661,6 @@ class _TrailingWidgetOverlayState extends State<_TrailingWidgetOverlay> {
                       left: pixelX,
                       top: pixelY,
                       child: IgnorePointer(
-                        ignoring: true,
                         child: RepaintBoundary(
                           key: widgetKey,
                           child: UnconstrainedBox(

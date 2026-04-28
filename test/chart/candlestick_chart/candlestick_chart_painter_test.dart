@@ -3,7 +3,6 @@ import 'package:fl_chart/src/chart/base/base_chart/base_chart_painter.dart';
 import 'package:fl_chart/src/chart/candlestick_chart/candlestick_chart_painter.dart';
 import 'package:fl_chart/src/utils/canvas_wrapper.dart';
 import 'package:fl_chart/src/utils/utils.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
@@ -1071,13 +1070,12 @@ void main() {
         'vertical line labels with fitInsideHorizontally and different alignments',
         () {
       final candlestickChartPainter = CandlestickChartPainter();
-      final viewSize = const Size(400, 300);
+      const viewSize = Size(400, 300);
 
       // Create a vertical line at the rightmost edge with topCenter alignment
       final topCenterLine = VerticalLine(
         x: 390, // Near right edge
         color: Colors.red,
-        strokeWidth: 2,
         fitInsideHorizontally: true,
         showOnTopOfTheChartBoxArea: true,
         label: VerticalLineLabel(
@@ -1092,7 +1090,6 @@ void main() {
       final bottomCenterLine = VerticalLine(
         x: 390, // Near right edge
         color: Colors.blue,
-        strokeWidth: 2,
         fitInsideHorizontally: true,
         showOnTopOfTheChartBoxArea: true,
         label: VerticalLineLabel(
@@ -1152,21 +1149,19 @@ void main() {
         'vertical line labels with fitInsideHorizontally at left edge with bottomCenter alignment',
         () {
       final candlestickChartPainter = CandlestickChartPainter();
-      final viewSize = const Size(400, 300);
+      const viewSize = Size(400, 300);
 
       // Create a vertical line at the leftmost edge with bottomCenter alignment
       // This tests the bug where labels weren't properly clamped at the left edge
       final leftEdgeLine = VerticalLine(
         x: 0, // At left edge
         color: Colors.green,
-        strokeWidth: 2,
         fitInsideHorizontally: true,
         showOnTopOfTheChartBoxArea: true,
         label: VerticalLineLabel(
           show: true,
           alignment: Alignment.bottomCenter,
           style: const TextStyle(fontSize: 12),
-          padding: const EdgeInsets.all(6),
           labelResolver: (_) => 'Left Edge Label With Padding',
         ),
       );

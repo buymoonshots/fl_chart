@@ -1,6 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:fl_chart/src/chart/base/base_chart/base_chart_painter.dart';
-import 'package:fl_chart/src/chart/line_chart/line_chart_data.dart';
 import 'package:fl_chart/src/chart/line_chart/line_chart_painter.dart';
 import 'package:fl_chart/src/utils/canvas_wrapper.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +8,8 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
 import 'axis_chart_painter_horizontal_line_clamp_test.mocks.dart';
+
+typedef _DrawnLine = ({Offset from, Offset to, Color? color});
 
 @GenerateMocks([Canvas, CanvasWrapper, BuildContext])
 void main() {
@@ -26,7 +27,6 @@ void main() {
             HorizontalLine(
               y: 15, // Above maxY (10)
               color: Colors.red,
-              strokeWidth: 2,
               clampToBounds: true,
             ),
           ],
@@ -42,7 +42,7 @@ void main() {
 
       final mockBuildContext = MockBuildContext();
 
-      final results = <Map<String, dynamic>>[];
+      final results = <_DrawnLine>[];
       when(
         mockCanvasWrapper.drawDashedLine(
           captureAny,
@@ -51,11 +51,13 @@ void main() {
           any,
         ),
       ).thenAnswer((inv) {
-        results.add({
-          'from': inv.positionalArguments[0] as Offset,
-          'to': inv.positionalArguments[1] as Offset,
-          'paint_color': (inv.positionalArguments[2] as Paint).color,
-        });
+        results.add(
+          (
+            from: inv.positionalArguments[0] as Offset,
+            to: inv.positionalArguments[1] as Offset,
+            color: (inv.positionalArguments[2] as Paint).color,
+          ),
+        );
       });
 
       lineChartPainter.drawExtraLines(
@@ -66,10 +68,10 @@ void main() {
 
       expect(results.length, 1);
       // Line should be clamped to top edge with offset (0 - 25 = -25)
-      expect(results[0]['from'].dy, -25.0);
-      expect(results[0]['to'].dy, -25.0);
+      expect(results[0].from.dy, -25.0);
+      expect(results[0].to.dy, -25.0);
       expect(
-        results[0]['paint_color'],
+        results[0].color,
         isSameColorAs(Colors.red),
       );
     });
@@ -87,7 +89,6 @@ void main() {
             HorizontalLine(
               y: -5, // Below minY (0)
               color: Colors.blue,
-              strokeWidth: 2,
               clampToBounds: true,
             ),
           ],
@@ -103,7 +104,7 @@ void main() {
 
       final mockBuildContext = MockBuildContext();
 
-      final results = <Map<String, dynamic>>[];
+      final results = <_DrawnLine>[];
       when(
         mockCanvasWrapper.drawDashedLine(
           captureAny,
@@ -112,11 +113,13 @@ void main() {
           any,
         ),
       ).thenAnswer((inv) {
-        results.add({
-          'from': inv.positionalArguments[0] as Offset,
-          'to': inv.positionalArguments[1] as Offset,
-          'paint_color': (inv.positionalArguments[2] as Paint).color,
-        });
+        results.add(
+          (
+            from: inv.positionalArguments[0] as Offset,
+            to: inv.positionalArguments[1] as Offset,
+            color: (inv.positionalArguments[2] as Paint).color,
+          ),
+        );
       });
 
       lineChartPainter.drawExtraLines(
@@ -127,10 +130,10 @@ void main() {
 
       expect(results.length, 1);
       // Line should be clamped to bottom edge with offset (100 + 25 = 125)
-      expect(results[0]['from'].dy, 125.0);
-      expect(results[0]['to'].dy, 125.0);
+      expect(results[0].from.dy, 125.0);
+      expect(results[0].to.dy, 125.0);
       expect(
-        results[0]['paint_color'],
+        results[0].color,
         isSameColorAs(Colors.blue),
       );
     });
@@ -148,7 +151,6 @@ void main() {
             HorizontalLine(
               y: 5, // Within bounds (0-10)
               color: Colors.green,
-              strokeWidth: 2,
               clampToBounds: true,
             ),
           ],
@@ -164,7 +166,7 @@ void main() {
 
       final mockBuildContext = MockBuildContext();
 
-      final results = <Map<String, dynamic>>[];
+      final results = <_DrawnLine>[];
       when(
         mockCanvasWrapper.drawDashedLine(
           captureAny,
@@ -173,11 +175,13 @@ void main() {
           any,
         ),
       ).thenAnswer((inv) {
-        results.add({
-          'from': inv.positionalArguments[0] as Offset,
-          'to': inv.positionalArguments[1] as Offset,
-          'paint_color': (inv.positionalArguments[2] as Paint).color,
-        });
+        results.add(
+          (
+            from: inv.positionalArguments[0] as Offset,
+            to: inv.positionalArguments[1] as Offset,
+            color: (inv.positionalArguments[2] as Paint).color,
+          ),
+        );
       });
 
       lineChartPainter.drawExtraLines(
@@ -188,10 +192,10 @@ void main() {
 
       expect(results.length, 1);
       // Line should be at normal position (y=5 maps to pixel y=50 in 100px height)
-      expect(results[0]['from'].dy, 50.0);
-      expect(results[0]['to'].dy, 50.0);
+      expect(results[0].from.dy, 50.0);
+      expect(results[0].to.dy, 50.0);
       expect(
-        results[0]['paint_color'],
+        results[0].color,
         isSameColorAs(Colors.green),
       );
     });
@@ -209,8 +213,6 @@ void main() {
             HorizontalLine(
               y: 15, // Above maxY (10)
               color: Colors.red,
-              strokeWidth: 2,
-              clampToBounds: false, // Should be skipped
             ),
           ],
         ),
@@ -225,7 +227,7 @@ void main() {
 
       final mockBuildContext = MockBuildContext();
 
-      final results = <Map<String, dynamic>>[];
+      final results = <_DrawnLine>[];
       when(
         mockCanvasWrapper.drawDashedLine(
           captureAny,
@@ -234,10 +236,13 @@ void main() {
           any,
         ),
       ).thenAnswer((inv) {
-        results.add({
-          'from': inv.positionalArguments[0] as Offset,
-          'to': inv.positionalArguments[1] as Offset,
-        });
+        results.add(
+          (
+            from: inv.positionalArguments[0] as Offset,
+            to: inv.positionalArguments[1] as Offset,
+            color: null,
+          ),
+        );
       });
 
       lineChartPainter.drawExtraLines(
@@ -263,7 +268,6 @@ void main() {
             HorizontalLine(
               y: 15, // Above maxY (10)
               color: Colors.purple,
-              strokeWidth: 2,
               clampToBounds: true,
               // No rightWidget - should still be drawn
             ),
@@ -280,7 +284,7 @@ void main() {
 
       final mockBuildContext = MockBuildContext();
 
-      final results = <Map<String, dynamic>>[];
+      final results = <_DrawnLine>[];
       when(
         mockCanvasWrapper.drawDashedLine(
           captureAny,
@@ -289,11 +293,13 @@ void main() {
           any,
         ),
       ).thenAnswer((inv) {
-        results.add({
-          'from': inv.positionalArguments[0] as Offset,
-          'to': inv.positionalArguments[1] as Offset,
-          'paint_color': (inv.positionalArguments[2] as Paint).color,
-        });
+        results.add(
+          (
+            from: inv.positionalArguments[0] as Offset,
+            to: inv.positionalArguments[1] as Offset,
+            color: (inv.positionalArguments[2] as Paint).color,
+          ),
+        );
       });
 
       lineChartPainter.drawExtraLines(
@@ -304,9 +310,9 @@ void main() {
 
       // Line should be drawn even without widget
       expect(results.length, 1);
-      expect(results[0]['from'].dy, -25.0);
+      expect(results[0].from.dy, -25.0);
       expect(
-        results[0]['paint_color'],
+        results[0].color,
         isSameColorAs(Colors.purple),
       );
     });
@@ -324,19 +330,16 @@ void main() {
             HorizontalLine(
               y: 15, // Above maxY
               color: Colors.red,
-              strokeWidth: 2,
               clampToBounds: true,
             ),
             HorizontalLine(
               y: 5, // Within bounds
               color: Colors.green,
-              strokeWidth: 2,
               clampToBounds: true,
             ),
             HorizontalLine(
               y: -5, // Below minY
               color: Colors.blue,
-              strokeWidth: 2,
               clampToBounds: true,
             ),
           ],
@@ -352,7 +355,7 @@ void main() {
 
       final mockBuildContext = MockBuildContext();
 
-      final results = <Map<String, dynamic>>[];
+      final results = <_DrawnLine>[];
       when(
         mockCanvasWrapper.drawDashedLine(
           captureAny,
@@ -361,11 +364,13 @@ void main() {
           any,
         ),
       ).thenAnswer((inv) {
-        results.add({
-          'from': inv.positionalArguments[0] as Offset,
-          'to': inv.positionalArguments[1] as Offset,
-          'paint_color': (inv.positionalArguments[2] as Paint).color,
-        });
+        results.add(
+          (
+            from: inv.positionalArguments[0] as Offset,
+            to: inv.positionalArguments[1] as Offset,
+            color: (inv.positionalArguments[2] as Paint).color,
+          ),
+        );
       });
 
       lineChartPainter.drawExtraLines(
@@ -376,21 +381,21 @@ void main() {
 
       expect(results.length, 3);
       // First line (above maxY) should be at top with offset
-      expect(results[0]['from'].dy, -25.0);
+      expect(results[0].from.dy, -25.0);
       expect(
-        results[0]['paint_color'],
+        results[0].color,
         isSameColorAs(Colors.red),
       );
       // Second line (within bounds) should be at normal position
-      expect(results[1]['from'].dy, 50.0);
+      expect(results[1].from.dy, 50.0);
       expect(
-        results[1]['paint_color'],
+        results[1].color,
         isSameColorAs(Colors.green),
       );
       // Third line (below minY) should be at bottom with offset
-      expect(results[2]['from'].dy, 125.0);
+      expect(results[2].from.dy, 125.0);
       expect(
-        results[2]['paint_color'],
+        results[2].color,
         isSameColorAs(Colors.blue),
       );
     });
@@ -408,7 +413,6 @@ void main() {
             HorizontalLine(
               y: 0, // Exactly at minY
               color: Colors.orange,
-              strokeWidth: 2,
               clampToBounds: true,
             ),
           ],
@@ -424,7 +428,7 @@ void main() {
 
       final mockBuildContext = MockBuildContext();
 
-      final results = <Map<String, dynamic>>[];
+      final results = <_DrawnLine>[];
       when(
         mockCanvasWrapper.drawDashedLine(
           captureAny,
@@ -433,10 +437,13 @@ void main() {
           any,
         ),
       ).thenAnswer((inv) {
-        results.add({
-          'from': inv.positionalArguments[0] as Offset,
-          'to': inv.positionalArguments[1] as Offset,
-        });
+        results.add(
+          (
+            from: inv.positionalArguments[0] as Offset,
+            to: inv.positionalArguments[1] as Offset,
+            color: null,
+          ),
+        );
       });
 
       lineChartPainter.drawExtraLines(
@@ -447,7 +454,7 @@ void main() {
 
       expect(results.length, 1);
       // Line at minY should be at bottom of chart (y=100)
-      expect(results[0]['from'].dy, 100.0);
+      expect(results[0].from.dy, 100.0);
     });
 
     test('should handle line exactly at maxY boundary', () {
@@ -463,7 +470,6 @@ void main() {
             HorizontalLine(
               y: 10, // Exactly at maxY
               color: Colors.teal,
-              strokeWidth: 2,
               clampToBounds: true,
             ),
           ],
@@ -479,7 +485,7 @@ void main() {
 
       final mockBuildContext = MockBuildContext();
 
-      final results = <Map<String, dynamic>>[];
+      final results = <_DrawnLine>[];
       when(
         mockCanvasWrapper.drawDashedLine(
           captureAny,
@@ -488,10 +494,13 @@ void main() {
           any,
         ),
       ).thenAnswer((inv) {
-        results.add({
-          'from': inv.positionalArguments[0] as Offset,
-          'to': inv.positionalArguments[1] as Offset,
-        });
+        results.add(
+          (
+            from: inv.positionalArguments[0] as Offset,
+            to: inv.positionalArguments[1] as Offset,
+            color: null,
+          ),
+        );
       });
 
       lineChartPainter.drawExtraLines(
@@ -502,7 +511,7 @@ void main() {
 
       expect(results.length, 1);
       // Line at maxY should be at top of chart (y=0)
-      expect(results[0]['from'].dy, 0.0);
+      expect(results[0].from.dy, 0.0);
     });
   });
 }
