@@ -110,6 +110,10 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
       final sectionDegree = sectionsAngle[i];
 
       if (sectionDegree == 360) {
+        final bounds = Rect.fromCircle(
+          center: center,
+          radius: centerRadius + section.radius,
+        );
         final fullCirclePath = generateSegmentPath(
           center,
           centerRadius,
@@ -128,11 +132,15 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
         );
 
         _sectionPaint.blendMode = BlendMode.srcOver;
-        if (section.borderSide.width != 0.0 &&
-            section.borderSide.color.a != 0.0) {
+        if (hasVisibleSectionBorder(section)) {
           _sectionStrokePaint
+            ..setColorOrGradient(
+              section.borderSide.color,
+              section.borderGradient,
+              bounds,
+            )
             ..strokeWidth = section.borderSide.width
-            ..color = section.borderSide.color;
+            ..style = PaintingStyle.stroke;
           // Outer
           canvasWrapper
             ..drawCircle(
@@ -140,7 +148,6 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
               centerRadius + section.radius - (section.borderSide.width / 2),
               _sectionStrokePaint,
             )
-
             // Inner
             ..drawCircle(
               center,
@@ -311,8 +318,10 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
     final sweepRadians = Utils().radians(sectionDegree);
     final endRadians = startRadians + sweepRadians;
 
-    final startLineDirection =
-        Offset(math.cos(startRadians), math.sin(startRadians));
+    final startLineDirection = Offset(
+      math.cos(startRadians),
+      math.sin(startRadians),
+    );
 
     final startLineFrom = center + startLineDirection * centerRadius;
     final startLineTo = startLineFrom + startLineDirection * section.radius;
@@ -324,28 +333,33 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
     final endLineTo = endLineFrom + endLineDirection * section.radius;
     final endLine = Line(endLineFrom, endLineTo);
 
-    Path sectionPath;
-
     if (section.cornerRadius > 0) {
-      sectionPath = generateRoundedSectionPath(
-        section,
+      final spacedAngles = applySectionSpaceToRoundedSection(
+        sectionSpace,
         startRadians,
         sweepRadians,
+        centerRadius,
+        section.radius,
+      );
+      return generateRoundedSectionPath(
+        section,
+        spacedAngles.startRadians,
+        spacedAngles.sweepRadians,
         center,
         centerRadius,
         sectionRadiusRect,
         centerRadiusRect,
       );
-    } else {
-      sectionPath = Path()
-        ..moveTo(startLine.from.dx, startLine.from.dy)
-        ..lineTo(startLine.to.dx, startLine.to.dy)
-        ..arcTo(sectionRadiusRect, startRadians, sweepRadians, false)
-        ..lineTo(endLine.from.dx, endLine.from.dy)
-        ..arcTo(centerRadiusRect, endRadians, -sweepRadians, false)
-        ..moveTo(startLine.from.dx, startLine.from.dy)
-        ..close();
     }
+
+    var sectionPath = Path()
+      ..moveTo(startLine.from.dx, startLine.from.dy)
+      ..lineTo(startLine.to.dx, startLine.to.dy)
+      ..arcTo(sectionRadiusRect, startRadians, sweepRadians, false)
+      ..lineTo(endLine.from.dx, endLine.from.dy)
+      ..arcTo(centerRadiusRect, endRadians, -sweepRadians, false)
+      ..moveTo(startLine.from.dx, startLine.from.dy)
+      ..close();
 
     /// Apply section-space separators as parallel radial cuts.
     if (sectionSpace != 0) {
@@ -364,8 +378,10 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
         /// https://github.com/imaNNeo/fl_chart/issues/955
       }
 
-      final endLineSeparatorPath =
-          createRectPathAroundLine(Line(endLineFrom, endLineTo), sectionSpace);
+      final endLineSeparatorPath = createRectPathAroundLine(
+        Line(endLineFrom, endLineTo),
+        sectionSpace,
+      );
       try {
         sectionPath = Path.combine(
           PathOperation.difference,
@@ -379,6 +395,38 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
     }
 
     return sectionPath;
+  }
+
+  /// Converts pixel-based [sectionSpace] into an angular inset for rounded
+  /// sections so the gap does not cut through their rounded caps.
+  @visibleForTesting
+  ({double startRadians, double sweepRadians})
+      applySectionSpaceToRoundedSection(
+    double sectionSpace,
+    double startRadians,
+    double sweepRadians,
+    double centerRadius,
+    double sectionRadius,
+  ) {
+    if (sectionSpace == 0 || sweepRadians == 0) {
+      return (startRadians: startRadians, sweepRadians: sweepRadians);
+    }
+
+    final gapRadius = centerRadius + (sectionRadius / 2);
+    if (gapRadius <= 0) {
+      return (startRadians: startRadians, sweepRadians: sweepRadians);
+    }
+
+    final halfGapRadians = (sectionSpace / gapRadius) / 2;
+    final clampedHalfGapRadians = math.min(
+      halfGapRadians,
+      sweepRadians.abs() * _kRadiusSafetyMargin,
+    );
+
+    return (
+      startRadians: startRadians + clampedHalfGapRadians,
+      sweepRadians: sweepRadians - (clampedHalfGapRadians * 2),
+    );
   }
 
   /// Generates a Path for a pie-section with rounded corners.
@@ -398,8 +446,8 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
   /// - The code supports `centerRadius == 0` (fully filled pie) and
   ///   `centerRadius > 0` (donut). When `centerRadius > 0` the inner
   ///   corners are rounded as well.
-  /// - `sectionsSpace` trimming is applied later by subtracting separator
-  ///   rectangles from the resulting path (see `generateSectionPath`).
+  /// - For rounded sections, `sectionsSpace` is applied before this method
+  ///   as an angular inset so the gap does not cut through rounded caps.
   /// - There are known platform/engine caveats when using `Path.combine` on
   ///   web-html renderer; the subtraction steps are guarded with try/catch
   ///   where used.
@@ -429,191 +477,153 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
       final innerEnd = center +
           Offset(math.cos(endRadians), math.sin(endRadians)) * centerRadius;
 
-      path
+      return path
         ..moveTo(innerStart.dx, innerStart.dy)
         ..lineTo(outerStart.dx, outerStart.dy)
         ..arcTo(sectionRadiusRect, startRadians, sweepRadians, false)
         ..lineTo(innerEnd.dx, innerEnd.dy)
         ..arcTo(centerRadiusRect, endRadians, -sweepRadians, false)
         ..close();
-    } else {
-      // Clamp requested radii to avoid overlaps. We compute a separate
-      // maximum for the outer arc (based on section radius and sweep angle)
-      // and for the inner arc (based on centerRadius). This keeps rounding
-      // visually stable across different section sizes.
-      final maxRadiusForSection = section.radius * _kRadiusSafetyMargin;
-      final maxRadiusForOuterArc =
-          sweepRadians * outerRadius * _kRadiusSafetyMargin;
-      final maxRadiusForInnerArc = centerRadius > 0
-          ? sweepRadians * centerRadius * _kRadiusSafetyMargin
-          : 0.0;
-
-      final clampedOuterRadius = math.min(
-        cornerRadius,
-        math.min(maxRadiusForSection, maxRadiusForOuterArc),
-      );
-      final clampedInnerRadius = math.min(
-        cornerRadius,
-        math.min(maxRadiusForSection, maxRadiusForInnerArc),
-      );
-
-      // Compute angular offsets that correspond to the linear corner radii.
-      // These are used to trim the sweep angles so the rounded joins fit
-      // cleanly along the arc.
-      final outerAngleOffset =
-          outerRadius > 0 ? clampedOuterRadius / outerRadius : 0.0;
-      final innerAngleOffset =
-          centerRadius > 0 ? clampedInnerRadius / centerRadius : 0.0;
-
-      // Tight angles for outside corners
-      final outerStartAngle = startRadians + outerAngleOffset;
-      final outerEndAngle = endRadians - outerAngleOffset;
-      final outerSweepAngle = sweepRadians - (2 * outerAngleOffset);
-
-      // Tight angles for inside corners
-      final innerStartAngle = startRadians + innerAngleOffset;
-      final innerEndAngle = endRadians - innerAngleOffset;
-      final innerSweepAngle = sweepRadians - (2 * innerAngleOffset);
-
-      // Points of the outer corners
-      final outerStartPoint = center +
-          Offset(math.cos(startRadians), math.sin(startRadians)) * outerRadius;
-      final outerEndPoint = center +
-          Offset(math.cos(endRadians), math.sin(endRadians)) * outerRadius;
-      final outerStartRounded = center +
-          Offset(math.cos(outerStartAngle), math.sin(outerStartAngle)) *
-              outerRadius;
-      final outerEndRounded = center +
-          Offset(math.cos(outerEndAngle), math.sin(outerEndAngle)) *
-              outerRadius;
-
-      // Points of the inner corners
-      final innerStartPoint = center +
-          Offset(math.cos(startRadians), math.sin(startRadians)) * centerRadius;
-      final innerEndPoint = center +
-          Offset(math.cos(endRadians), math.sin(endRadians)) * centerRadius;
-      final innerStartRounded = center +
-          Offset(math.cos(innerStartAngle), math.sin(innerStartAngle)) *
-              centerRadius;
-      final innerEndRounded = center +
-          Offset(math.cos(innerEndAngle), math.sin(innerEndAngle)) *
-              centerRadius;
-
-      // Control points used to connect the rounded corner bezier segments to
-      // the inner/outer arcs. They lie along the original radial directions
-      // but offset inward/outward by the clamped radii.
-      final startOuterControl = center +
-          Offset(math.cos(startRadians), math.sin(startRadians)) *
-              (outerRadius - clampedOuterRadius);
-      final endOuterControl = center +
-          Offset(math.cos(endRadians), math.sin(endRadians)) *
-              (outerRadius - clampedOuterRadius);
-      final startInnerControl = center +
-          Offset(math.cos(startRadians), math.sin(startRadians)) *
-              (centerRadius + clampedInnerRadius);
-      final endInnerControl = center +
-          Offset(math.cos(endRadians), math.sin(endRadians)) *
-              (centerRadius + clampedInnerRadius);
-
-      // Build the rounded path step by step
-      if (centerRadius > 0) {
-        // Start from the inner rounded corner
-        path.moveTo(innerStartRounded.dx, innerStartRounded.dy);
-
-        // Inner starting rounded corner (quadratic join). If the inner
-        // radius is small we fall back to a straight line to avoid tiny
-        // bezier segments.
-        if (clampedInnerRadius > 1) {
-          path.quadraticBezierTo(
-            innerStartPoint.dx,
-            innerStartPoint.dy,
-            startInnerControl.dx,
-            startInnerControl.dy,
-          );
-        } else {
-          path.lineTo(innerStartPoint.dx, innerStartPoint.dy);
-        }
-
-        // Straight line to the outer edge
-        path.lineTo(startOuterControl.dx, startOuterControl.dy);
-
-        // Outer starting rounded corner (quadratic join).
-        if (clampedOuterRadius > 1) {
-          path.quadraticBezierTo(
-            outerStartPoint.dx,
-            outerStartPoint.dy,
-            outerStartRounded.dx,
-            outerStartRounded.dy,
-          );
-        } else {
-          path.lineTo(outerStartPoint.dx, outerStartPoint.dy);
-        }
-      } else {
-        // If there is no centerRadius, start from the center
-        path
-          ..moveTo(center.dx, center.dy)
-          ..lineTo(startOuterControl.dx, startOuterControl.dy);
-
-        if (clampedOuterRadius > 1) {
-          path.quadraticBezierTo(
-            outerStartPoint.dx,
-            outerStartPoint.dy,
-            outerStartRounded.dx,
-            outerStartRounded.dy,
-          );
-        } else {
-          path.lineTo(outerStartPoint.dx, outerStartPoint.dy);
-        }
-      }
-
-      // Draw the outer arc between the two rounded outer corner points.
-      if (outerSweepAngle > 0) {
-        path.arcTo(sectionRadiusRect, outerStartAngle, outerSweepAngle, false);
-      }
-
-      // Outer ending rounded corner (quadratic join).
-      if (clampedOuterRadius > 1) {
-        path
-          ..lineTo(outerEndRounded.dx, outerEndRounded.dy)
-          ..quadraticBezierTo(
-            outerEndPoint.dx,
-            outerEndPoint.dy,
-            endOuterControl.dx,
-            endOuterControl.dy,
-          );
-      } else {
-        path.lineTo(outerEndPoint.dx, outerEndPoint.dy);
-      }
-
-      if (centerRadius > 0) {
-        // Straight line to the inner edge
-        path.lineTo(endInnerControl.dx, endInnerControl.dy);
-
-        // Inner ending rounded corner (quadratic join).
-        if (clampedInnerRadius > 1) {
-          path.quadraticBezierTo(
-            innerEndPoint.dx,
-            innerEndPoint.dy,
-            innerEndRounded.dx,
-            innerEndRounded.dy,
-          );
-        } else {
-          path.lineTo(innerEndPoint.dx, innerEndPoint.dy);
-        }
-
-        // Draw the inner arc between the two rounded inner corner points.
-        if (innerSweepAngle > 0) {
-          path.arcTo(centerRadiusRect, innerEndAngle, -innerSweepAngle, false);
-        }
-      } else {
-        // If there is no centerRadius, close towards the center
-        path.lineTo(center.dx, center.dy);
-      }
-
-      path.close();
     }
 
-    return path;
+    final maxRadiusForSection = section.radius * _kRadiusSafetyMargin;
+    final maxRadiusForOuterArc =
+        sweepRadians * outerRadius * _kRadiusSafetyMargin;
+    final maxRadiusForInnerArc = centerRadius > 0
+        ? sweepRadians * centerRadius * _kRadiusSafetyMargin
+        : 0.0;
+    final clampedOuterRadius = math.min(
+      cornerRadius,
+      math.min(maxRadiusForSection, maxRadiusForOuterArc),
+    );
+    final clampedInnerRadius = math.min(
+      cornerRadius,
+      math.min(maxRadiusForSection, maxRadiusForInnerArc),
+    );
+
+    final outerAngleOffset =
+        outerRadius > 0 ? clampedOuterRadius / outerRadius : 0.0;
+    final innerAngleOffset =
+        centerRadius > 0 ? clampedInnerRadius / centerRadius : 0.0;
+
+    final outerStartAngle = startRadians + outerAngleOffset;
+    final outerEndAngle = endRadians - outerAngleOffset;
+    final outerSweepAngle = sweepRadians - (2 * outerAngleOffset);
+
+    final innerStartAngle = startRadians + innerAngleOffset;
+    final innerEndAngle = endRadians - innerAngleOffset;
+    final innerSweepAngle = sweepRadians - (2 * innerAngleOffset);
+
+    final outerStartPoint = center +
+        Offset(math.cos(startRadians), math.sin(startRadians)) * outerRadius;
+    final outerEndPoint = center +
+        Offset(math.cos(endRadians), math.sin(endRadians)) * outerRadius;
+    final outerStartRounded = center +
+        Offset(math.cos(outerStartAngle), math.sin(outerStartAngle)) *
+            outerRadius;
+    final outerEndRounded = center +
+        Offset(math.cos(outerEndAngle), math.sin(outerEndAngle)) * outerRadius;
+
+    final innerStartPoint = center +
+        Offset(math.cos(startRadians), math.sin(startRadians)) * centerRadius;
+    final innerEndPoint = center +
+        Offset(math.cos(endRadians), math.sin(endRadians)) * centerRadius;
+    final innerStartRounded = center +
+        Offset(math.cos(innerStartAngle), math.sin(innerStartAngle)) *
+            centerRadius;
+    final innerEndRounded = center +
+        Offset(math.cos(innerEndAngle), math.sin(innerEndAngle)) * centerRadius;
+
+    final startOuterControl = center +
+        Offset(math.cos(startRadians), math.sin(startRadians)) *
+            (outerRadius - clampedOuterRadius);
+    final endOuterControl = center +
+        Offset(math.cos(endRadians), math.sin(endRadians)) *
+            (outerRadius - clampedOuterRadius);
+    final startInnerControl = center +
+        Offset(math.cos(startRadians), math.sin(startRadians)) *
+            (centerRadius + clampedInnerRadius);
+    final endInnerControl = center +
+        Offset(math.cos(endRadians), math.sin(endRadians)) *
+            (centerRadius + clampedInnerRadius);
+
+    if (centerRadius > 0) {
+      path.moveTo(innerStartRounded.dx, innerStartRounded.dy);
+      if (clampedInnerRadius > 1) {
+        path.quadraticBezierTo(
+          innerStartPoint.dx,
+          innerStartPoint.dy,
+          startInnerControl.dx,
+          startInnerControl.dy,
+        );
+      } else {
+        path.lineTo(innerStartPoint.dx, innerStartPoint.dy);
+      }
+      path.lineTo(startOuterControl.dx, startOuterControl.dy);
+      if (clampedOuterRadius > 1) {
+        path.quadraticBezierTo(
+          outerStartPoint.dx,
+          outerStartPoint.dy,
+          outerStartRounded.dx,
+          outerStartRounded.dy,
+        );
+      } else {
+        path.lineTo(outerStartPoint.dx, outerStartPoint.dy);
+      }
+    } else {
+      path
+        ..moveTo(center.dx, center.dy)
+        ..lineTo(startOuterControl.dx, startOuterControl.dy);
+      if (clampedOuterRadius > 1) {
+        path.quadraticBezierTo(
+          outerStartPoint.dx,
+          outerStartPoint.dy,
+          outerStartRounded.dx,
+          outerStartRounded.dy,
+        );
+      } else {
+        path.lineTo(outerStartPoint.dx, outerStartPoint.dy);
+      }
+    }
+
+    if (outerSweepAngle > 0) {
+      path.arcTo(sectionRadiusRect, outerStartAngle, outerSweepAngle, false);
+    }
+
+    if (clampedOuterRadius > 1) {
+      path
+        ..lineTo(outerEndRounded.dx, outerEndRounded.dy)
+        ..quadraticBezierTo(
+          outerEndPoint.dx,
+          outerEndPoint.dy,
+          endOuterControl.dx,
+          endOuterControl.dy,
+        );
+    } else {
+      path.lineTo(outerEndPoint.dx, outerEndPoint.dy);
+    }
+
+    if (centerRadius > 0) {
+      path.lineTo(endInnerControl.dx, endInnerControl.dy);
+      if (clampedInnerRadius > 1) {
+        path.quadraticBezierTo(
+          innerEndPoint.dx,
+          innerEndPoint.dy,
+          innerEndRounded.dx,
+          innerEndRounded.dy,
+        );
+      } else {
+        path.lineTo(innerEndPoint.dx, innerEndPoint.dy);
+      }
+
+      if (innerSweepAngle > 0) {
+        path.arcTo(centerRadiusRect, innerEndAngle, -innerSweepAngle, false);
+      }
+    } else {
+      path.lineTo(center.dx, center.dy);
+    }
+
+    return path..close();
   }
 
   /// Creates a rect around a narrow line
@@ -623,8 +633,10 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
     final normalized = line.normalize();
 
     final verticalAngle = line.direction() + (math.pi / 2);
-    final verticalDirection =
-        Offset(math.cos(verticalAngle), math.sin(verticalAngle));
+    final verticalDirection = Offset(
+      math.cos(verticalAngle),
+      math.sin(verticalAngle),
+    );
 
     final startPoint1 = Offset(
       line.from.dx -
@@ -669,7 +681,7 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
     CanvasWrapper canvasWrapper,
     Size viewSize,
   ) {
-    if (section.borderSide.width != 0.0 && section.borderSide.color.a != 0.0) {
+    if (hasVisibleSectionBorder(section)) {
       canvasWrapper
         ..saveLayer(
           Rect.fromLTWH(0, 0, viewSize.width, viewSize.height),
@@ -678,15 +690,23 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
         ..clipPath(sectionPath);
 
       _sectionStrokePaint
-        ..strokeWidth = section.borderSide.width * 2
-        ..color = section.borderSide.color;
-      canvasWrapper
-        ..drawPath(
-          sectionPath,
-          _sectionStrokePaint,
+        ..setColorOrGradient(
+          section.borderSide.color,
+          section.borderGradient,
+          sectionPath.getBounds(),
         )
+        ..strokeWidth = section.borderSide.width * 2
+        ..style = PaintingStyle.stroke;
+      canvasWrapper
+        ..drawPath(sectionPath, _sectionStrokePaint)
         ..restore();
     }
+  }
+
+  @visibleForTesting
+  bool hasVisibleSectionBorder(PieChartSectionData section) {
+    return section.borderSide.width != 0.0 &&
+        (section.borderSide.color.a != 0.0 || section.borderGradient != null);
   }
 
   /// Calculates layout of overlaying elements, includes:
@@ -732,8 +752,9 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
                 (centerRadius + (section.radius * percentageOffset)),
           );
 
-      final sectionCenterOffsetTitle =
-          sectionCenter(section.titlePositionPercentageOffset);
+      final sectionCenterOffsetTitle = sectionCenter(
+        section.titlePositionPercentageOffset,
+      );
 
       if (section.showTitle) {
         final span = TextSpan(
@@ -879,8 +900,9 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
                 (centerRadius + (section.radius * percentageOffset)),
           );
 
-      final sectionCenterOffsetBadgeWidget =
-          sectionCenter(section.badgePositionPercentageOffset);
+      final sectionCenterOffsetBadgeWidget = sectionCenter(
+        section.badgePositionPercentageOffset,
+      );
 
       badgeWidgetsOffsets[i] = sectionCenterOffsetBadgeWidget;
 
