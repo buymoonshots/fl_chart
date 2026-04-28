@@ -1,6 +1,6 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fl_chart/fl_chart.dart';
 
 void main() {
   group('AxisChartScaffoldWidget - Line Color with Stacked Widgets', () {
@@ -15,7 +15,6 @@ void main() {
       final firstLine = HorizontalLine(
         y: sameY,
         color: firstLineColor,
-        strokeWidth: 2.0,
         dashArray: [4, 4],
         rightWidget: Container(
           width: 100,
@@ -28,7 +27,6 @@ void main() {
       final secondLine = HorizontalLine(
         y: sameY,
         color: secondLineColor,
-        strokeWidth: 2.0,
         dashArray: [4, 4],
         rightWidget: Container(
           width: 100,
@@ -48,7 +46,7 @@ void main() {
         lineBarsData: [
           LineChartBarData(
             spots: [
-              const FlSpot(0, 0),
+              FlSpot.zero,
               const FlSpot(10, 100),
             ],
           ),
@@ -86,7 +84,7 @@ void main() {
 
       // Count CustomPaint widgets that are children of Positioned widgets with left: 0
       // These are the line overlays (widget overlays have right: 0)
-      int lineOverlayCount = 0;
+      var lineOverlayCount = 0;
       for (final element in allElements) {
         final positionedWidget = element.widget as Positioned;
         // Only count Positioned widgets with left: 0 (line overlays), not right: 0 (widgets)
@@ -96,7 +94,6 @@ void main() {
           final customPaintFinder = find.descendant(
             of: find.byWidget(positionedWidget),
             matching: find.byType(CustomPaint),
-            matchRoot: false,
           );
           if (customPaintFinder.evaluate().isNotEmpty) {
             lineOverlayCount++;
@@ -104,16 +101,15 @@ void main() {
         }
       }
 
-      // Debug: Print what we found
-      print('Found $lineOverlayCount line overlay CustomPaint widgets');
-      print('Total Positioned widgets: ${allElements.length}');
-
       // We expect only 1 line overlay CustomPaint when two widgets are at the same Y
       // (The first widget's line should be shown, the second should be hidden)
-      expect(lineOverlayCount, equals(1),
-          reason:
-              'Only one line should be drawn when two widgets are at the same Y position. '
-              'Found $lineOverlayCount line overlays.');
+      expect(
+        lineOverlayCount,
+        equals(1),
+        reason:
+            'Only one line should be drawn when two widgets are at the same Y position. '
+            'Found $lineOverlayCount line overlays.',
+      );
     });
 
     testWidgets(
@@ -128,7 +124,6 @@ void main() {
       final firstLine = HorizontalLine(
         y: firstY,
         color: firstLineColor,
-        strokeWidth: 2.0,
         dashArray: [4, 4],
         rightWidget: Container(
           width: 100,
@@ -141,7 +136,6 @@ void main() {
       final secondLine = HorizontalLine(
         y: secondY,
         color: secondLineColor,
-        strokeWidth: 2.0,
         dashArray: [4, 4],
         rightWidget: Container(
           width: 100,
@@ -161,7 +155,7 @@ void main() {
         lineBarsData: [
           LineChartBarData(
             spots: [
-              const FlSpot(0, 0),
+              FlSpot.zero,
               const FlSpot(10, 100),
             ],
           ),
@@ -193,27 +187,26 @@ void main() {
       final allPositioned = find.byType(Positioned);
       final allElements = allPositioned.evaluate();
 
-      int lineOverlayCount = 0;
+      var lineOverlayCount = 0;
       for (final element in allElements) {
         final positionedWidget = element.widget as Positioned;
         final customPaintFinder = find.descendant(
           of: find.byWidget(positionedWidget),
           matching: find.byType(CustomPaint),
-          matchRoot: false,
         );
         if (customPaintFinder.evaluate().isNotEmpty) {
           lineOverlayCount++;
         }
       }
 
-      print(
-          'Found $lineOverlayCount line overlay CustomPaint widgets for different Y positions');
-
       // When lines are at different Y positions, both should be visible
-      expect(lineOverlayCount, greaterThanOrEqualTo(2),
-          reason:
-              'Both lines should be drawn when they are at different Y positions. '
-              'Found $lineOverlayCount line overlays.');
+      expect(
+        lineOverlayCount,
+        greaterThanOrEqualTo(2),
+        reason:
+            'Both lines should be drawn when they are at different Y positions. '
+            'Found $lineOverlayCount line overlays.',
+      );
     });
   });
 }

@@ -256,16 +256,16 @@ abstract class AxisChartPainter<D extends AxisChartData>
   ) {
     // Calculate extension distance for lines without widgets to match lines with widgets
     // If any line has a rightWidget, all lines should extend to the same distance
-    double lineExtension = 0.0;
+    var lineExtension = 0.0;
     final hasAnyRightWidget = holder.data.extraLinesData.horizontalLines
         .any((line) => line.rightWidget != null);
 
     if (hasAnyRightWidget) {
       // Calculate maximum widget width estimate and padding
       // Use the same logic as _calculateRightWidgetPadding but with estimated width
-      double maxWidgetWidth =
-          120.0; // Default estimate (same as fallback in scaffold)
-      double maxPadding = 0.0;
+      const maxWidgetWidth =
+          120; // Default estimate (same as fallback in scaffold)
+      var maxPadding = 0.0;
 
       for (final line in holder.data.extraLinesData.horizontalLines) {
         if (line.rightWidget != null && line.rightWidgetPadding > maxPadding) {
@@ -293,7 +293,7 @@ abstract class AxisChartPainter<D extends AxisChartData>
     // When multiple lines have the same Y value, only draw the first one (by index)
     final drawnYValues = <double>{};
 
-    for (int lineIndex = 0;
+    for (var lineIndex = 0;
         lineIndex < holder.data.extraLinesData.horizontalLines.length;
         lineIndex++) {
       final line = holder.data.extraLinesData.horizontalLines[lineIndex];
@@ -302,7 +302,8 @@ abstract class AxisChartPainter<D extends AxisChartData>
       // If so, skip this line (only show the first one with the same Y)
       // Use relative tolerance for accurate duplicate detection across different value ranges
       final isDuplicateY = drawnYValues.any(
-          (drawnY) => drawnY == line.y || (drawnY - line.y).abs() < tolerance);
+        (drawnY) => drawnY == line.y || (drawnY - line.y).abs() < tolerance,
+      );
       if (isDuplicateY) {
         // Skip this line - we've already drawn one at this Y value
         continue;
@@ -421,6 +422,7 @@ abstract class AxisChartPainter<D extends AxisChartData>
 
         switch (label.direction) {
           case LabelDirection.horizontal:
+          case LabelDirection.horizontalMirrored:
             canvasWrapper.drawText(
               tp,
               label.alignment.withinRect(
@@ -431,6 +433,9 @@ abstract class AxisChartPainter<D extends AxisChartData>
                   to.dy + padding.top,
                 ),
               ),
+              label.direction == LabelDirection.horizontalMirrored
+                  ? -180
+                  : null,
             );
           case LabelDirection.vertical:
             canvasWrapper.drawVerticalText(
@@ -443,6 +448,19 @@ abstract class AxisChartPainter<D extends AxisChartData>
                   to.dy + padding.top,
                 ),
               ),
+            );
+          case LabelDirection.verticalMirrored:
+            canvasWrapper.drawVerticalText(
+              tp,
+              label.alignment.withinRect(
+                Rect.fromLTRB(
+                  from.dx + padding.left,
+                  from.dy - padding.bottom,
+                  to.dx - padding.right - tp.height,
+                  to.dy + padding.top + tp.width,
+                ),
+              ),
+              -90,
             );
         }
       }
@@ -699,6 +717,19 @@ abstract class AxisChartPainter<D extends AxisChartData>
                 tp,
                 position,
               );
+            case LabelDirection.horizontalMirrored:
+              canvasWrapper.drawText(
+                tp,
+                label.alignment.withinRect(
+                  Rect.fromLTRB(
+                    from.dx - padding.right - tp.width,
+                    from.dy + padding.top,
+                    to.dx + padding.left,
+                    to.dy - padding.bottom - tp.height,
+                  ),
+                ),
+                -180,
+              );
             case LabelDirection.vertical:
               canvasWrapper.drawVerticalText(
                 tp,
@@ -710,6 +741,19 @@ abstract class AxisChartPainter<D extends AxisChartData>
                     labelRect.bottom,
                   ),
                 ),
+              );
+            case LabelDirection.verticalMirrored:
+              canvasWrapper.drawVerticalText(
+                tp,
+                label.alignment.withinRect(
+                  Rect.fromLTRB(
+                    from.dx - padding.right + tp.height,
+                    from.dy + padding.top - tp.width,
+                    to.dx + padding.left,
+                    to.dy - padding.bottom,
+                  ),
+                ),
+                -90,
               );
           }
         }

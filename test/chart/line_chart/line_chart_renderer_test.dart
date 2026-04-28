@@ -14,7 +14,7 @@ import 'line_chart_renderer_test.mocks.dart';
 @GenerateMocks([Canvas, PaintingContext])
 @GenerateNiceMocks([
   MockSpec<BuildContext>(),
-  MockSpec<LineChartPainter>(unsupportedMembers: {#drawMask})
+  MockSpec<LineChartPainter>(unsupportedMembers: {#drawMask}),
 ])
 void main() {
   group('LineChartRenderer', () {

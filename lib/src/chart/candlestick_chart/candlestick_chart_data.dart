@@ -902,7 +902,7 @@ class DefaultCandlestickPainter extends FlCandlestickPainter {
     final bodyHeight = bodyLowCanvas - bodyHighCanvas;
     final minBodyHeight = bodyHeight > 0 ? 0.0 : 1.0;
     final adjustedBodyLowCanvas = bodyLowCanvas + minBodyHeight;
-    
+
     final bodyRect = Rect.fromLTRB(
       xOffsetInCanvas - effectiveBodyWidth / 2,
       bodyHighCanvas,
