@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:fl_chart/src/chart/base/base_chart/base_chart_painter.dart';
 import 'package:fl_chart/src/chart/base/line.dart';
-import 'package:fl_chart/src/chart/pie_chart/pie_chart_data.dart';
 import 'package:fl_chart/src/extensions/paint_extension.dart';
 import 'package:fl_chart/src/utils/canvas_wrapper.dart';
 import 'package:fl_chart/src/utils/utils.dart';
@@ -22,19 +21,15 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
   PieChartPainter() : super() {
     _sectionPaint = Paint()..style = PaintingStyle.stroke;
 
-    _sectionSaveLayerPaint = Paint();
-
     _sectionStrokePaint = Paint()..style = PaintingStyle.stroke;
 
     _centerSpacePaint = Paint()..style = PaintingStyle.fill;
 
     _clipPaint = Paint();
   }
-
   static const double _kRadiusSafetyMargin = 0.499;
 
   late Paint _sectionPaint;
-  late Paint _sectionSaveLayerPaint;
   late Paint _sectionStrokePaint;
   late Paint _centerSpacePaint;
   late Paint _clipPaint;
@@ -115,30 +110,27 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
       final sectionDegree = sectionsAngle[i];
 
       if (sectionDegree == 360) {
-        final radius = centerRadius + section.radius / 2;
-        final rect = Rect.fromCircle(center: center, radius: radius);
-        _sectionPaint
-          ..setColorOrGradient(section.color, section.gradient, rect)
-          ..strokeWidth = section.radius
-          ..style = PaintingStyle.fill;
-
         final bounds = Rect.fromCircle(
           center: center,
           radius: centerRadius + section.radius,
         );
-        canvasWrapper
-          ..saveLayer(bounds, _sectionSaveLayerPaint)
-          ..drawCircle(
-            center,
-            centerRadius + section.radius,
-            _sectionPaint..blendMode = BlendMode.srcOver,
-          )
-          ..drawCircle(
-            center,
-            centerRadius,
-            _sectionPaint..blendMode = BlendMode.srcOut,
-          )
-          ..restore();
+        final fullCirclePath = generateSegmentPath(
+          center,
+          centerRadius,
+          section.radius,
+          0,
+          sectionDegree,
+        );
+        drawSegments(
+          canvasWrapper,
+          section,
+          fullCirclePath,
+          sectionDegree,
+          centerRadius,
+          0,
+          center,
+        );
+
         _sectionPaint.blendMode = BlendMode.srcOver;
         if (hasVisibleSectionBorder(section)) {
           _sectionStrokePaint
@@ -166,6 +158,8 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
         return;
       }
 
+      if (section.value == 0 || section.radius == 0) continue;
+
       final sectionPath = generateSectionPath(
         section,
         data.sectionsSpace,
@@ -175,10 +169,129 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
         centerRadius,
       );
 
-      drawSection(section, sectionPath, canvasWrapper);
+      canvasWrapper
+        ..save()
+        ..clipPath(sectionPath);
+
+      drawSegments(
+        canvasWrapper,
+        section,
+        sectionPath,
+        sectionDegree,
+        centerRadius,
+        tempAngle,
+        center,
+      );
+      canvasWrapper.restore();
+
       drawSectionStroke(section, sectionPath, canvasWrapper, viewSize);
+
       tempAngle += sectionDegree;
     }
+  }
+
+  /// Draws the main section background first, then renders stacked segments
+  /// on top, similar to how [BarChartRodStackItem] works in bar charts.
+  ///
+  /// [mainPath] is the path for the full section fill, to avoid recalculating
+  /// the same geometry. The [PieChartStackSegmentData] overlays must still be
+  /// generated here since they use different radii.
+  ///
+  /// Each segment's [PieChartStackSegmentData.fromRadius] and
+  /// [PieChartStackSegmentData.toRadius] are clamped to [0, section.radius]
+  /// and rendered as overlays.
+  @visibleForTesting
+  void drawSegments(
+    CanvasWrapper canvasWrapper,
+    PieChartSectionData section,
+    Path mainPath,
+    double sweepAngle,
+    double startRadius,
+    double startAngle,
+    Offset center,
+  ) {
+    _sectionPaint
+      ..setColorOrGradient(
+        section.color,
+        section.gradient,
+        mainPath.getBounds(),
+      )
+      ..style = PaintingStyle.fill;
+    canvasWrapper.drawPath(mainPath, _sectionPaint);
+
+    for (final seg in section.segments) {
+      final clampedFrom = seg.fromRadius.clamp(0.0, section.radius);
+      final clampedTo = seg.toRadius.clamp(0.0, section.radius);
+      final segRadius = clampedTo - clampedFrom;
+      if (segRadius <= 0) continue;
+
+      final segPath = generateSegmentPath(
+        center,
+        startRadius + clampedFrom,
+        segRadius,
+        startAngle,
+        sweepAngle,
+      );
+      drawSegment(seg, segPath, canvasWrapper);
+    }
+  }
+
+  @visibleForTesting
+  void drawSegment(
+    PieChartStackSegmentData segment,
+    Path segmentPath,
+    CanvasWrapper canvasWrapper,
+  ) {
+    _sectionPaint
+      ..setColorOrGradient(
+        segment.color,
+        segment.gradient,
+        segmentPath.getBounds(),
+      )
+      ..style = PaintingStyle.fill;
+    canvasWrapper.drawPath(segmentPath, _sectionPaint);
+  }
+
+  @visibleForTesting
+  Path generateSegmentPath(
+    Offset center,
+    double innerRadius,
+    double segmentRadius,
+    double startAngle,
+    double sweepAngle,
+  ) {
+    if (sweepAngle == 360) {
+      return Path()
+        ..addOval(
+          Rect.fromCircle(
+            center: center,
+            radius: innerRadius + segmentRadius,
+          ),
+        )
+        ..addOval(Rect.fromCircle(center: center, radius: innerRadius))
+        ..fillType = PathFillType.evenOdd
+        ..close();
+    }
+
+    final outerRadius = innerRadius + segmentRadius;
+    final rectOuter = Rect.fromCircle(center: center, radius: outerRadius);
+    final rectInner = Rect.fromCircle(center: center, radius: innerRadius);
+
+    final startRadians = Utils().radians(startAngle);
+    final sweepRadians = Utils().radians(sweepAngle);
+
+    return Path()
+      ..moveTo(
+        center.dx + innerRadius * math.cos(startRadians),
+        center.dy + innerRadius * math.sin(startRadians),
+      )
+      ..arcTo(rectOuter, startRadians, sweepRadians, false)
+      ..lineTo(
+        center.dx + innerRadius * math.cos(startRadians + sweepRadians),
+        center.dy + innerRadius * math.sin(startRadians + sweepRadians),
+      )
+      ..arcTo(rectInner, startRadians + sweepRadians, -sweepRadians, false)
+      ..close();
   }
 
   /// Generates a path around a section
@@ -248,7 +361,7 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
       ..moveTo(startLine.from.dx, startLine.from.dy)
       ..close();
 
-    /// Subtract section space from the sectionPath
+    /// Apply section-space separators as parallel radial cuts.
     if (sectionSpace != 0) {
       final startLineSeparatorPath = createRectPathAroundLine(
         Line(startLineFrom, startLineTo),
@@ -316,7 +429,28 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
     );
   }
 
-  /// Generates a path for a section with rounded inner and outer corners.
+  /// Generates a Path for a pie-section with rounded corners.
+  ///
+  /// This method builds a path that rounds both the outer and inner
+  /// corners of a pie section (when `centerRadius > 0`). It clamps the
+  /// requested `section.cornerRadius` separately for the outer and inner
+  /// edges to avoid geometric overlap when the section is narrow or the
+  /// radii would be too large for the available arc length.
+  ///
+  /// Important behaviors / notes:
+  /// - If `cornerRadius <= 1` the method returns a standard (non-rounded)
+  ///   section path for performance and to avoid tiny visual artifacts.
+  /// - Outer and inner corner radii are clamped independently (`clampedOuterRadius`
+  ///   and `clampedInnerRadius`) to reasonable maxima based on section size
+  ///   and sweep angle.
+  /// - The code supports `centerRadius == 0` (fully filled pie) and
+  ///   `centerRadius > 0` (donut). When `centerRadius > 0` the inner
+  ///   corners are rounded as well.
+  /// - For rounded sections, `sectionsSpace` is applied before this method
+  ///   as an angular inset so the gap does not cut through rounded caps.
+  /// - There are known platform/engine caveats when using `Path.combine` on
+  ///   web-html renderer; the subtraction steps are guarded with try/catch
+  ///   where used.
   @visibleForTesting
   Path generateRoundedSectionPath(
     PieChartSectionData section,
@@ -329,10 +463,13 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
   ) {
     final endRadians = startRadians + sweepRadians;
     final outerRadius = centerRadius + section.radius;
+    // User-provided corner radius (applies uniformly to this section).
     final cornerRadius = section.cornerRadius;
+
     final path = Path();
 
     if (cornerRadius <= 1) {
+      // if corner radius is too small, return standard section path
       final innerStart = center +
           Offset(math.cos(startRadians), math.sin(startRadians)) * centerRadius;
       final outerStart = center +
@@ -538,22 +675,6 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
   }
 
   @visibleForTesting
-  void drawSection(
-    PieChartSectionData section,
-    Path sectionPath,
-    CanvasWrapper canvasWrapper,
-  ) {
-    _sectionPaint
-      ..setColorOrGradient(
-        section.color,
-        section.gradient,
-        sectionPath.getBounds(),
-      )
-      ..style = PaintingStyle.fill;
-    canvasWrapper.drawPath(sectionPath, _sectionPaint);
-  }
-
-  @visibleForTesting
   void drawSectionStroke(
     PieChartSectionData section,
     Path sectionPath,
@@ -668,8 +789,10 @@ class PieChartPainter extends BaseChartPainter<PieChartData> {
     if (data.centerSpaceRadius.isFinite) {
       return data.centerSpaceRadius;
     }
-    final maxRadius =
-        data.sections.reduce((a, b) => a.radius > b.radius ? a : b).radius;
+    if (data.sections.isEmpty) {
+      return 0;
+    }
+    final maxRadius = data.sections.map((s) => s.radius).reduce(math.max);
     return (viewSize.shortestSide - (maxRadius * 2)) / 2;
   }
 

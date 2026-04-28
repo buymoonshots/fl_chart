@@ -100,7 +100,7 @@ class CandlestickChartPainter extends AxisChartPainter<CandlestickChartData> {
     final candlesticksWithLines = <int>{};
     final yRange = data.maxY - data.minY;
     // Use 0.5% of Y-axis range as tolerance, or minimum 1 pixel worth of value
-    final tolerance = max(yRange * 0.005, (yRange / 1000));
+    final tolerance = max(yRange * 0.005, yRange / 1000);
 
     for (final line in horizontalLines) {
       final lineY = line.y;

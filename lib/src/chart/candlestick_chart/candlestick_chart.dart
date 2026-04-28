@@ -61,7 +61,7 @@ class _CandlestickChartState extends AnimatedWidgetBaseState<CandlestickChart> {
     final animatedData = _withTouchedIndicators(
       _candlestickChartDataTween!.evaluate(animation),
     );
-    
+
     return AxisChartScaffoldWidget(
       data: showingData,
       animatedData: animatedData,
